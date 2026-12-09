@@ -1,667 +1,627 @@
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  TrendingUp,
-  Dumbbell,
-  Footprints,
-  Flame,
-  Clock,
-  Sparkles,
-  Calendar,
-  ChevronRight,
-  Filter,
-  Trophy,
-  Zap
-} from "lucide-react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { Download, Dumbbell, Footprints, Scale, Award } from "lucide-react";
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   BarChart,
   Bar,
   XAxis,
   YAxis,
-  Tooltip,
-  CartesianGrid
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
+  ReferenceLine
 } from "recharts";
-import { progressService, workoutService, runService } from "../../services/workoutService";
-import { ProgressSummary, AnalyticsDataPoint, WorkoutSession, Run } from "../../types";
-import { StatsCard } from "../../components/StatsCard";
-import { CardSkeleton, Skeleton } from "../../components/Skeleton";
+import { workoutService, runService, profileService } from "../../services/workoutService";
+import { WorkoutSession, Run } from "../../types";
+import { useAuth } from "../../context/AuthContext";
+import { useUnits } from "../../context/UnitsContext";
+import { useToast } from "../../context/ToastContext";
+import { DEMO_BODY_MEASUREMENTS } from "../../data/demoSeed";
+import { BodyMeasurementEntry, loadBodyMeasurements, saveBodyMeasurement } from "../../services/localStore";
+import {
+  calculateVolume,
+  computeBestRunDistances,
+  convertDistance,
+  convertWeight,
+  epley1RM,
+  toKg
+} from "../../utils/metrics";
 import { formatDuration } from "../../utils/formatters";
-import { AnimatedNumber } from "../../components/AnimatedCounter";
-import { SpatialCard } from "../../components/SpatialCard";
+import {
+  Button,
+  Input,
+  Select,
+  SegmentedControl,
+  Tabs,
+  StatTile,
+  ChartWrapper,
+  chartAxisProps,
+  chartGridProps,
+  chartTooltipStyle,
+  DataTable,
+  SkeletonCard,
+  EmptyState,
+  ErrorState,
+  Badge
+} from "../../components/ui";
+
+type RangeKey = "7d" | "30d" | "90d" | "1y" | "all";
 
 export const Progress: React.FC = () => {
-  const [summary, setSummary] = useState<ProgressSummary | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsDataPoint[]>([]);
-  const [timeframe, setTimeframe] = useState<"7d" | "30d" | "90d">("7d");
-  const [activeTab, setActiveTab] = useState<"charts" | "workouts" | "runs" | "yoyo">("charts");
+  const { isDemo } = useAuth();
+  const { units, weightUnit, distUnit, goals } = useUnits();
+  const { showToast } = useToast();
 
-  const [workoutHistory, setWorkoutHistory] = useState<WorkoutSession[]>([]);
-  const [runHistory, setRunHistory] = useState<Run[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [range, setRange] = useState<RangeKey>("30d");
+  const [tab, setTab] = useState<"strength" | "running" | "body">("strength");
+
+  const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [measurements, setMeasurements] = useState<BodyMeasurementEntry[]>([]);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>("");
+
+  const [weightInput, setWeightInput] = useState("");
+  const [bodyFatInput, setBodyFatInput] = useState("");
+  const [waistInput, setWaistInput] = useState("");
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [w, r] = await Promise.all([workoutService.getHistory(), runService.getRuns()]);
+      const m = loadBodyMeasurements(isDemo, DEMO_BODY_MEASUREMENTS);
+      setWorkouts(Array.isArray(w) ? w : []);
+      setRuns(Array.isArray(r) ? r : []);
+      setMeasurements(m);
+    } catch (err: any) {
+      setError(err?.message || "Failed to load progress data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [isDemo]);
 
   useEffect(() => {
-    const fetchProgress = async () => {
-      try {
-        const [sum, anal, workouts, runs] = await Promise.all([
-          progressService.getSummary(),
-          progressService.getAnalytics(timeframe),
-          workoutService.getHistory(),
-          runService.getRuns()
-        ]);
-        setSummary(sum);
-        setAnalytics(anal);
-        setWorkoutHistory(workouts);
-        setRunHistory(runs);
-      } catch (err) {
-        console.error("Failed to load progress:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    loadAll();
+  }, [loadAll]);
 
-    fetchProgress();
-  }, [timeframe]);
+  const cutoffMs = useMemo(() => {
+    const now = Date.now();
+    if (range === "7d") return now - 7 * 86400000;
+    if (range === "30d") return now - 30 * 86400000;
+    if (range === "90d") return now - 90 * 86400000;
+    if (range === "1y") return now - 365 * 86400000;
+    return 0;
+  }, [range]);
+
+  const rangedWorkouts = useMemo(
+    () => workouts.filter((w) => new Date(w.startedAt).getTime() >= cutoffMs),
+    [workouts, cutoffMs]
+  );
+
+  const rangedRuns = useMemo(
+    () => runs.filter((r) => new Date(r.startedAt).getTime() >= cutoffMs),
+    [runs, cutoffMs]
+  );
+
+  const rangedMeasurements = useMemo(
+    () => measurements.filter((m) => new Date(m.date).getTime() >= cutoffMs),
+    [measurements, cutoffMs]
+  );
+
+  // Exercises present in workouts
+  const loggedExercises = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const w of workouts) {
+      for (const s of w.sets || []) {
+        map.set(s.exerciseId, s.exercise?.name || s.exerciseId);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ value: id, label: name }));
+  }, [workouts]);
+
+  useEffect(() => {
+    if (!selectedExerciseId && loggedExercises.length > 0) {
+      const bench = loggedExercises.find((e) => e.value === "bench-press");
+      setSelectedExerciseId(bench ? bench.value : loggedExercises[0].value);
+    }
+  }, [loggedExercises, selectedExerciseId]);
+
+  // Estimated 1RM trend for selected exercise
+  const e1rmSeries = useMemo(() => {
+    if (!selectedExerciseId) return [];
+    const byDate = new Map<string, number>();
+    for (const w of rangedWorkouts) {
+      const matching = (w.sets || []).filter(
+        (s) => s.exerciseId === selectedExerciseId && s.completed !== false
+      );
+      if (matching.length === 0) continue;
+      const peak = Math.max(...matching.map((s) => epley1RM(s.weightKg, s.reps)));
+      const d = w.startedAt.slice(0, 10);
+      if (!byDate.has(d) || peak > byDate.get(d)!) byDate.set(d, peak);
+    }
+    return Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, kg]) => ({ date: date.slice(5), e1rm: convertWeight(kg, units) }));
+  }, [rangedWorkouts, selectedExerciseId, units]);
+
+  // Volume by muscle group
+  const muscleVolumeData = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const w of rangedWorkouts) {
+      for (const s of w.sets || []) {
+        if (s.completed === false) continue;
+        const cat = s.exercise?.category || "Other";
+        const vol = s.weightKg * s.reps;
+        map.set(cat, (map.get(cat) || 0) + vol);
+      }
+    }
+    return Array.from(map.entries()).map(([muscle, kg]) => ({
+      muscle,
+      volume: Math.round(convertWeight(kg, units))
+    }));
+  }, [rangedWorkouts, units]);
+
+  // PR Timeline
+  const prTimeline = useMemo(() => {
+    const chrono = [...workouts].sort(
+      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+    );
+    const bestSoFar = new Map<string, number>();
+    const events: Array<{ id: string; date: string; exercise: string; set: string; e1rm: number }> = [];
+
+    for (const w of chrono) {
+      for (const s of w.sets || []) {
+        if (s.completed === false || s.weightKg <= 0 || s.reps <= 0) continue;
+        const est = epley1RM(s.weightKg, s.reps);
+        const prev = bestSoFar.get(s.exerciseId) || 0;
+        if (est > prev) {
+          bestSoFar.set(s.exerciseId, est);
+          if (new Date(w.startedAt).getTime() >= cutoffMs) {
+            events.push({
+              id: `${w.id}-${s.exerciseId}-${s.setNumber}`,
+              date: w.startedAt.slice(0, 10),
+              exercise: s.exercise?.name || s.exerciseId,
+              set: `${convertWeight(s.weightKg, units)} ${weightUnit} × ${s.reps}`,
+              e1rm: convertWeight(est, units)
+            });
+          }
+        }
+      }
+    }
+    return events.reverse();
+  }, [workouts, cutoffMs, units, weightUnit]);
+
+  // Running distance & pace charts
+  const runCharts = useMemo(() => {
+    const chrono = [...rangedRuns].sort(
+      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+    );
+    const paceSeries = chrono.map((r) => {
+      const secPerKm = r.distanceKm > 0 ? r.durationSeconds / r.distanceKm : 0;
+      const minPerUnit = units === "imperial" ? (secPerKm * 1.60934) / 60 : secPerKm / 60;
+      return {
+        date: r.startedAt.slice(5, 10),
+        distance: convertDistance(r.distanceKm, units),
+        paceMin: Number(minPerUnit.toFixed(2))
+      };
+    });
+
+    const weekMap = new Map<string, number>();
+    for (const r of chrono) {
+      const dt = new Date(r.startedAt);
+      const day = dt.getDay();
+      const mon = new Date(dt);
+      mon.setDate(dt.getDate() + (day === 0 ? -6 : 1 - day));
+      const key = mon.toISOString().slice(5, 10);
+      weekMap.set(key, (weekMap.get(key) || 0) + convertDistance(r.distanceKm, units));
+    }
+    const weeklyDistance = Array.from(weekMap.entries()).map(([week, distance]) => ({
+      week,
+      distance: Number(distance.toFixed(2))
+    }));
+
+    return { paceSeries, weeklyDistance, bests: computeBestRunDistances(rangedRuns) };
+  }, [rangedRuns, units]);
+
+  // Plain-language rule-based insights (never labeled as AI)
+  const ruleInsights = useMemo(() => {
+    const notes: string[] = [];
+    if (e1rmSeries.length >= 2) {
+      const first = e1rmSeries[0].e1rm;
+      const last = e1rmSeries[e1rmSeries.length - 1].e1rm;
+      const diff = Math.round((last - first) * 10) / 10;
+      const exName = loggedExercises.find((e) => e.value === selectedExerciseId)?.label || "Selected lift";
+      if (diff > 0) notes.push(`${exName} estimated 1RM is up ${diff} ${weightUnit} over this range.`);
+      else if (diff < 0) notes.push(`${exName} estimated 1RM is down ${Math.abs(diff)} ${weightUnit} over this range.`);
+    }
+    if (rangedRuns.length > 0) {
+      const totalKm = rangedRuns.reduce((s, r) => s + r.distanceKm, 0);
+      notes.push(
+        `Logged ${convertDistance(totalKm, units).toFixed(1)} ${distUnit} across ${rangedRuns.length} run${
+          rangedRuns.length === 1 ? "" : "s"
+        }.`
+      );
+    }
+    if (rangedWorkouts.length > 0) {
+      const totalVolKg = rangedWorkouts.reduce((s, w) => s + calculateVolume(w.sets || []), 0);
+      notes.push(
+        `Total gym tonnage is ${Math.round(convertWeight(totalVolKg, units)).toLocaleString()} ${weightUnit} across ${rangedWorkouts.length} sessions.`
+      );
+    }
+    if (rangedMeasurements.length >= 2) {
+      const wDiff =
+        convertWeight(rangedMeasurements[rangedMeasurements.length - 1].weightKg, units) -
+        convertWeight(rangedMeasurements[0].weightKg, units);
+      const rounded = Math.round(wDiff * 10) / 10;
+      if (rounded !== 0) {
+        notes.push(`Body weight changed by ${rounded > 0 ? "+" : ""}${rounded} ${weightUnit} in this window.`);
+      }
+    }
+    return notes;
+  }, [e1rmSeries, loggedExercises, selectedExerciseId, rangedRuns, rangedWorkouts, rangedMeasurements, units, weightUnit, distUnit]);
+
+  const handleAddMeasurement = (e: React.FormEvent) => {
+    e.preventDefault();
+    const wVal = parseFloat(weightInput);
+    if (!Number.isFinite(wVal) || wVal <= 0) {
+      showToast("Enter a valid weight.", "error");
+      return;
+    }
+    const entry: BodyMeasurementEntry = {
+      id: "bm_" + Date.now(),
+      date: new Date().toISOString().slice(0, 10),
+      weightKg: toKg(wVal, units),
+      bodyFatPct: bodyFatInput ? parseFloat(bodyFatInput) : undefined,
+      waistCm: waistInput ? parseFloat(waistInput) : undefined
+    };
+    const next = saveBodyMeasurement(isDemo, entry, DEMO_BODY_MEASUREMENTS);
+    setMeasurements(next);
+    setWeightInput("");
+    setBodyFatInput("");
+    setWaistInput("");
+    showToast("Measurement logged.", "success");
+  };
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {[...Array(6)].map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl" />
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
-        <Skeleton className="h-80 w-full rounded-2xl" />
+        <SkeletonCard className="h-72" />
       </div>
     );
   }
 
-  const s = summary || {
-    totalWorkouts: 0,
-    totalRuns: 0,
-    totalCalories: 0,
-    totalDistanceKm: 0,
-    totalActiveMinutes: 0,
-    currentStreak: 0
-  };
-
   return (
-    <div className="space-y-8">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-[11px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">
-            FITNESS PROGRESS ANALYTICS
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white font-['Plus_Jakarta_Sans'] mt-0.5">
-            Progress & Performance
-          </h1>
-          <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
-            Real data from your logged gym workouts and outdoor GPS runs.
+          <p className="text-xs font-medium text-[var(--accent-text)] uppercase tracking-wider">Analytics</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">Progress</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Strength 1RM trends, running pace splits, and body measurements.
           </p>
         </div>
 
-        {/* Timeframe Filter Buttons */}
-        <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm self-start sm:self-auto">
-          {(["7d", "30d", "90d"] as const).map((tf) => {
-            const isTfActive = timeframe === tf;
-            return (
-              <button
-                key={tf}
-                onClick={() => setTimeframe(tf)}
-                className={`relative px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  isTfActive
-                    ? "text-white"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                {isTfActive && (
-                  <motion.div
-                    layoutId="activeTimeframeIndicator"
-                    className="absolute inset-0 bg-blue-600 rounded-lg -z-0 shadow-sm"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{tf.toUpperCase()}</span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            ariaLabel="Time range"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: "7d", label: "7d" },
+              { value: "30d", label: "30d" },
+              { value: "90d", label: "90d" },
+              { value: "1y", label: "1y" },
+              { value: "all", label: "All" }
+            ]}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={async () => {
+              await profileService.exportData("csv");
+              showToast("Exported workouts and runs as CSV.", "success");
+            }}
+            leftIcon={<Download size={14} strokeWidth={1.5} />}
+          >
+            Export CSV
+          </Button>
         </div>
       </div>
 
-      {/* 6 Key Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <SpatialCard glowColor="purple" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Workouts</span>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">
-              <AnimatedNumber value={s.totalWorkouts} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">Sessions</span>
-          </div>
-        </SpatialCard>
+      {error && <ErrorState message={error} onRetry={loadAll} />}
 
-        <SpatialCard glowColor="emerald" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Total Runs</span>
-            <div className="text-2xl font-extrabold text-emerald-400 font-mono">
-              <AnimatedNumber value={s.totalRuns} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">GPS tracked</span>
-          </div>
-        </SpatialCard>
+      {/* Computed Plain-Language Insights */}
+      {ruleInsights.length > 0 && (
+        <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-4 space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            Period Observations
+          </h2>
+          <ul className="space-y-1 text-sm text-[var(--text-primary)]">
+            {ruleInsights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        <SpatialCard glowColor="cyan" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Distance</span>
-            <div className="text-2xl font-extrabold text-sky-400 font-mono">
-              <AnimatedNumber value={s.totalDistanceKm} decimals={2} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">km covered</span>
-          </div>
-        </SpatialCard>
+      <Tabs
+        activeId={tab}
+        onChange={setTab}
+        items={[
+          { id: "strength", label: "Strength" },
+          { id: "running", label: "Running" },
+          { id: "body", label: "Body" }
+        ]}
+      />
 
-        <SpatialCard glowColor="coral" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Total Burn</span>
-            <div className="text-2xl font-extrabold text-[#FF6B4A] font-mono">
-              <AnimatedNumber value={s.totalCalories} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">kcal burned</span>
-          </div>
-        </SpatialCard>
+      {/* STRENGTH TAB */}
+      {tab === "strength" && (
+        <div className="space-y-6">
+          {rangedWorkouts.length === 0 ? (
+            <EmptyState
+              icon={<Dumbbell size={18} strokeWidth={1.5} />}
+              title="No strength sessions in this range"
+              description="Expand your time range or complete a gym workout to view 1RM and volume trends."
+              actionHref="/gym"
+              actionLabel="Go to Gym"
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ChartWrapper
+                  title="Estimated 1RM Over Time"
+                  subtitle={`Epley formula in ${weightUnit}`}
+                  rightSlot={
+                    loggedExercises.length > 0 && (
+                      <div className="w-48">
+                        <Select
+                          aria-label="Select exercise for e1RM chart"
+                          value={selectedExerciseId}
+                          onChange={(e) => setSelectedExerciseId(e.target.value)}
+                          options={loggedExercises}
+                        />
+                      </div>
+                    )
+                  }
+                >
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={e1rmSeries}>
+                        <CartesianGrid {...chartGridProps} />
+                        <XAxis dataKey="date" {...chartAxisProps} />
+                        <YAxis {...chartAxisProps} />
+                        <RechartsTooltip contentStyle={chartTooltipStyle} />
+                        <Line
+                          type="monotone"
+                          dataKey="e1rm"
+                          name={`e1RM (${weightUnit})`}
+                          stroke="var(--gym)"
+                          strokeWidth={2}
+                          dot={{ r: 4, fill: "var(--gym)" }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartWrapper>
 
-        <SpatialCard glowColor="cyan" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Active Time</span>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono">
-              <AnimatedNumber value={s.totalActiveMinutes} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">minutes</span>
-          </div>
-        </SpatialCard>
-
-        <SpatialCard glowColor="purple" depth="sm">
-          <div className="spatial-glass p-4 rounded-3xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Streak</span>
-            <div className="text-2xl font-extrabold text-purple-400 font-mono">
-              <AnimatedNumber value={s.currentStreak} />
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">days active</span>
-          </div>
-        </SpatialCard>
-      </div>
-
-      {/* Yo-Yo Endurance Highlights */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <SpatialCard glowColor="emerald" depth="md">
-          <div className="spatial-glass p-5 rounded-3xl flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
-              <Trophy size={24} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Best Yo-Yo Level</span>
-              <div className="text-xl font-extrabold text-white mt-0.5 font-['Plus_Jakarta_Sans']">
-                {s.yoyo?.bestLevel || "—"}
+                <ChartWrapper title="Volume by Muscle Group" subtitle={`Total lifted (${weightUnit})`}>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={muscleVolumeData}>
+                        <CartesianGrid {...chartGridProps} />
+                        <XAxis dataKey="muscle" {...chartAxisProps} />
+                        <YAxis {...chartAxisProps} />
+                        <RechartsTooltip contentStyle={chartTooltipStyle} />
+                        <Bar dataKey="volume" name={`Volume (${weightUnit})`} fill="var(--gym)" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartWrapper>
               </div>
-              <span className="text-[11px] text-emerald-400 font-semibold">Yo-Yo IR1 Protocol</span>
-            </div>
-          </div>
-        </SpatialCard>
 
-        <SpatialCard glowColor="cyan" depth="md">
-          <div className="spatial-glass p-5 rounded-3xl flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0 border border-sky-500/30">
-              <Zap size={24} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Best Yo-Yo Distance</span>
-              <div className="text-xl font-extrabold text-sky-400 mt-0.5 font-['Plus_Jakarta_Sans']">
-                {s.yoyo?.bestDistance ? `${s.yoyo.bestDistance} m` : "—"}
-              </div>
-              <span className="text-[11px] text-slate-400 font-semibold">
-                {s.yoyo?.bestDistance ? `${(s.yoyo.bestDistance / 1000).toFixed(2)} km covered` : "No tests yet"}
-              </span>
-            </div>
-          </div>
-        </SpatialCard>
-
-        <SpatialCard glowColor="coral" depth="md">
-          <div className="spatial-glass p-5 rounded-3xl flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
-              <Clock size={24} />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Latest Yo-Yo Test</span>
-              <div className="text-xl font-extrabold text-white mt-0.5 font-['Plus_Jakarta_Sans']">
-                {s.yoyo?.latestTest ? (s.yoyo.latestTest.level || `Level ${s.yoyo.latestTest.finalLevel}.${s.yoyo.latestTest.finalShuttle}`) : "—"}
-              </div>
-              <span className="text-[11px] text-slate-400 font-semibold">
-                {s.yoyo?.latestTest ? `${s.yoyo.latestTest.distance} m (${s.yoyo.latestTest.finalSpeed.toFixed(1)} km/h)` : "Take test in Running"}
-              </span>
-            </div>
-          </div>
-        </SpatialCard>
-      </div>
-
-      {/* Tabs Selector: Charts vs Workouts History vs Runs History vs Yo-Yo Tests */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 relative overflow-x-auto">
-        {(
-          [
-            { id: "charts", label: "Analytics & Trends" },
-            { id: "workouts", label: `Gym Logs (${workoutHistory.length})` },
-            { id: "runs", label: `Running Logs (${runHistory.length})` },
-            { id: "yoyo", label: `Yo-Yo Tests (${s.yoyo?.history?.length || 0})` }
-          ] as const
-        ).map((tab) => {
-          const isTabActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative pb-3 px-4 text-xs sm:text-sm font-bold transition-colors cursor-pointer shrink-0 ${
-                isTabActive
-                  ? "text-blue-600 dark:text-blue-400"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              }`}
-            >
-              <span className="relative z-10">{tab.label}</span>
-              {isTabActive && (
-                <motion.div
-                  layoutId="activeProgressTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400"
-                  transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tab Panels with AnimatePresence */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-        >
-          {/* Tab 1: Recharts Interactive Analytics */}
-          {activeTab === "charts" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Chart 1: Calories Burned Progression */}
-          <div className="spatial-glass p-6 rounded-3xl shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">TREND</span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Calorie Burn</h3>
-              </div>
-              <span className="text-xs font-bold text-amber-500 font-mono">kcal</span>
-            </div>
-
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={analytics} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="calColor" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.5} />
-                  <XAxis dataKey="displayDate" tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#0F172A",
-                      border: "none",
-                      borderRadius: "12px",
-                      color: "#fff",
-                      fontSize: "12px"
-                    }}
+              <section className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Award size={16} strokeWidth={1.5} className="text-[var(--accent-text)]" />
+                  <h2 className="text-base font-semibold">Personal Records Timeline</h2>
+                </div>
+                {prTimeline.length === 0 ? (
+                  <p className="text-sm text-[var(--text-secondary)]">No PR milestones recorded in this range.</p>
+                ) : (
+                  <DataTable
+                    caption="Personal records timeline"
+                    rowKey={(r) => r.id}
+                    data={prTimeline.slice(0, 15)}
+                    columns={[
+                      { key: "date", header: "Date", render: (r) => r.date },
+                      { key: "ex", header: "Exercise", render: (r) => r.exercise },
+                      { key: "set", header: "Set", render: (r) => r.set },
+                      {
+                        key: "e1rm",
+                        header: `Est. 1RM (${weightUnit})`,
+                        align: "right",
+                        render: (r) => <Badge variant="accent">{r.e1rm} {weightUnit}</Badge>
+                      }
+                    ]}
                   />
-                  <Area type="monotone" dataKey="calories" stroke="#F59E0B" strokeWidth={3} fillOpacity={1} fill="url(#calColor)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Chart 2: Running Distance Progression */}
-          <div className="spatial-glass p-6 rounded-3xl shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">DISTANCE</span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Running Distance (km)</h3>
-              </div>
-              <span className="text-xs font-bold text-sky-400 font-mono">km</span>
-            </div>
-
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.5} />
-                  <XAxis dataKey="displayDate" tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#0F172A",
-                      border: "none",
-                      borderRadius: "12px",
-                      color: "#fff",
-                      fontSize: "12px"
-                    }}
-                  />
-                  <Bar dataKey="runDistance" fill="#2563EB" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Chart 3: Active Workout Duration */}
-          <div className="spatial-glass p-6 rounded-3xl shadow-xl lg:col-span-2">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">TIME</span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Active Gym Workout Time (minutes)</h3>
-              </div>
-              <span className="text-xs font-bold text-emerald-400 font-mono">mins</span>
-            </div>
-
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={analytics} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="timeColor" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.5} />
-                  <XAxis dataKey="displayDate" tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#0F172A",
-                      border: "none",
-                      borderRadius: "12px",
-                      color: "#fff",
-                      fontSize: "12px"
-                    }}
-                  />
-                  <Area type="monotone" dataKey="workoutMinutes" stroke="#10B981" strokeWidth={3} fillOpacity={1} fill="url(#timeColor)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Chart 4: Yo-Yo Intermittent Recovery Performance Over Time */}
-          <div className="spatial-glass p-6 rounded-3xl shadow-xl lg:col-span-2">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  ENDURANCE & RECOVERY
-                </span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Yo-Yo Test Performance Over Time (Distance in Meters)
-                </h3>
-              </div>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">meters</span>
-            </div>
-
-            {s.yoyo?.chartData && s.yoyo.chartData.length > 0 ? (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={s.yoyo.chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="yoyoColor" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.8} />
-                        <stop offset="95%" stopColor="#10B981" stopOpacity={0.2} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" opacity={0.5} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="#94A3B8" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#0F172A",
-                        border: "none",
-                        borderRadius: "12px",
-                        color: "#fff",
-                        fontSize: "12px"
-                      }}
-                      formatter={(val: any, _name: any, item: any) => [
-                        `${val} meters (${item.payload.level} • ${item.payload.speed} km/h)`,
-                        "Shuttle Distance"
-                      ]}
-                    />
-                    <Bar dataKey="distance" fill="url(#yoyoColor)" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="h-44 flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-                <Trophy size={28} className="text-slate-400 mb-2 opacity-60" />
-                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  No Yo-Yo tests recorded yet
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm">
-                  Complete your first Yo-Yo IR1 test under the Running section to chart your intermittent recovery progress over time.
-                </p>
-              </div>
-            )}
-          </div>
+                )}
+              </section>
+            </>
+          )}
         </div>
       )}
 
-          {/* Tab 2: Workout Sessions History */}
-          {activeTab === "workouts" && (
-            <div className="space-y-3">
-              {workoutHistory.length === 0 ? (
-                <div className="spatial-glass rounded-3xl p-12 text-center text-slate-400">
-                  <Dumbbell size={36} className="mx-auto mb-2 opacity-40 text-[#FF6B4A]" />
-                  <p className="text-sm font-bold text-white">No gym workouts recorded yet</p>
-                  <p className="text-xs mt-1 text-slate-400">Start a workout in the Gym tab to record your training history.</p>
+      {/* RUNNING TAB */}
+      {tab === "running" && (
+        <div className="space-y-6">
+          {rangedRuns.length === 0 ? (
+            <EmptyState
+              icon={<Footprints size={18} strokeWidth={1.5} />}
+              title="No runs in this range"
+              description="Record a run or try the simulated GPS loop to inspect distance and pace trends."
+              actionHref="/running"
+              actionLabel="Go to Running"
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatTile
+                  label="Fastest 1 km"
+                  value={runCharts.bests.fastest1kSec ? formatDuration(runCharts.bests.fastest1kSec) : "—"}
+                  domain="run"
+                />
+                <StatTile
+                  label="Fastest 5 km"
+                  value={runCharts.bests.fastest5kSec ? formatDuration(runCharts.bests.fastest5kSec) : "—"}
+                  domain="run"
+                />
+                <StatTile
+                  label="Fastest 10 km"
+                  value={runCharts.bests.fastest10kSec ? formatDuration(runCharts.bests.fastest10kSec) : "—"}
+                  domain="run"
+                />
+                <StatTile
+                  label="Longest Run"
+                  value={convertDistance(runCharts.bests.longestKm, units).toFixed(2)}
+                  unit={distUnit}
+                  domain="run"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ChartWrapper title="Weekly Distance" subtitle={`Distance in ${distUnit}`}>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={runCharts.weeklyDistance}>
+                        <CartesianGrid {...chartGridProps} />
+                        <XAxis dataKey="week" {...chartAxisProps} />
+                        <YAxis {...chartAxisProps} />
+                        <RechartsTooltip contentStyle={chartTooltipStyle} />
+                        <Bar dataKey="distance" name={`Distance (${distUnit})`} fill="var(--run)" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartWrapper>
+
+                <ChartWrapper title="Pace Trend" subtitle={`Minutes per ${distUnit} (lower is faster)`}>
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={runCharts.paceSeries}>
+                        <CartesianGrid {...chartGridProps} />
+                        <XAxis dataKey="date" {...chartAxisProps} />
+                        <YAxis {...chartAxisProps} reversed />
+                        <RechartsTooltip contentStyle={chartTooltipStyle} />
+                        <Line
+                          type="monotone"
+                          dataKey="paceMin"
+                          name={`Pace (min/${distUnit})`}
+                          stroke="var(--run)"
+                          strokeWidth={2}
+                          dot={{ r: 4, fill: "var(--run)" }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartWrapper>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* BODY TAB */}
+      {tab === "body" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <ChartWrapper
+              title="Body Weight Trend"
+              subtitle={`Goal line: ${convertWeight(goals.targetWeightKg, units)} ${weightUnit}`}
+              className="lg:col-span-2"
+            >
+              {rangedMeasurements.length === 0 ? (
+                <div className="py-12 text-center text-sm text-[var(--text-secondary)]">
+                  Log your body weight on the right to start plotting your trend against your goal.
                 </div>
               ) : (
-                workoutHistory.map((w) => (
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    key={w.id}
-                    className="spatial-glass rounded-3xl p-5 shadow-lg hover:border-blue-500/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/30">
-                        <Dumbbell size={24} />
-                      </div>
-                      <div>
-                        <h4 className="text-base font-bold text-white leading-snug">
-                          {w.title}
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {new Date(w.startedAt).toLocaleString("en-US", {
-                            weekday: "short",
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit"
-                          })}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-6 text-xs text-slate-300">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Duration</span>
-                        <span className="font-bold font-mono text-sm text-white">
-                          {Math.round(w.durationSeconds / 60)} min
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Calories</span>
-                        <span className="font-bold font-mono text-sm text-[#FF6B4A]">
-                          {w.caloriesBurned} kcal
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Volume</span>
-                        <span className="font-bold text-sm text-blue-400">
-                          {w.sets?.length || 0} sets
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))
-              )}
-            </div>
-          )}
-
-          {/* Tab 3: Running Logs History */}
-          {activeTab === "runs" && (
-            <div className="space-y-3">
-              {runHistory.length === 0 ? (
-                <div className="spatial-glass rounded-3xl p-12 text-center text-slate-400">
-                  <Footprints size={36} className="mx-auto mb-2 opacity-40 text-emerald-400" />
-                  <p className="text-sm font-bold text-white">No runs recorded yet</p>
-                  <p className="text-xs mt-1 text-slate-400">Start an outdoor GPS run to track route and pace.</p>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={rangedMeasurements.map((m) => ({
+                        date: m.date.slice(5),
+                        weight: convertWeight(m.weightKg, units)
+                      }))}
+                    >
+                      <CartesianGrid {...chartGridProps} />
+                      <XAxis dataKey="date" {...chartAxisProps} />
+                      <YAxis {...chartAxisProps} domain={["auto", "auto"]} />
+                      <RechartsTooltip contentStyle={chartTooltipStyle} />
+                      <ReferenceLine
+                        y={convertWeight(goals.targetWeightKg, units)}
+                        stroke="var(--accent)"
+                        strokeDasharray="4 4"
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="weight"
+                        name={`Weight (${weightUnit})`}
+                        stroke="var(--text-primary)"
+                        strokeWidth={2}
+                        dot={{ r: 4, fill: "var(--accent)" }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
                 </div>
-              ) : (
-                runHistory.map((r) => (
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    key={r.id}
-                    className="spatial-glass rounded-3xl p-5 shadow-lg hover:border-emerald-500/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
-                        <Footprints size={24} />
-                      </div>
-                      <div>
-                        <h4 className="text-base font-bold text-white leading-snug">
-                          {r.distanceKm.toFixed(2)} km Run
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {new Date(r.startedAt).toLocaleString("en-US", {
-                            weekday: "short",
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit"
-                          })}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-6 text-xs text-slate-300">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Duration</span>
-                        <span className="font-bold font-mono text-sm text-white">
-                          {formatDuration(r.durationSeconds)}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Avg Pace</span>
-                        <span className="font-bold font-mono text-sm text-sky-400">
-                          {r.avgPace}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Burn</span>
-                        <span className="font-bold font-mono text-sm text-[#FF6B4A]">
-                          {r.caloriesBurned} kcal
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))
               )}
-            </div>
-          )}
+            </ChartWrapper>
 
-          {/* Tab 4: Yo-Yo Tests History */}
-          {activeTab === "yoyo" && (
-            <div className="space-y-3">
-              {!s.yoyo?.history || s.yoyo.history.length === 0 ? (
-                <div className="spatial-glass rounded-3xl p-12 text-center text-slate-400">
-                  <Trophy size={36} className="mx-auto mb-2 opacity-40 text-emerald-400" />
-                  <p className="text-sm font-bold text-white">No Yo-Yo tests recorded yet</p>
-                  <p className="text-xs mt-1 text-slate-400">Start a 20m shuttle test in the Running section to record your endurance benchmark.</p>
-                </div>
-              ) : (
-                s.yoyo.history.map((t) => (
-                  <motion.div
-                    whileHover={{ y: -3 }}
-                    key={t.id}
-                    className="spatial-glass rounded-3xl p-5 shadow-lg hover:border-emerald-500/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
-                        <Trophy size={24} />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-base font-bold text-white leading-snug">
-                            {t.level || `Level ${t.finalLevel}.${t.finalShuttle}`}
-                          </h4>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-[10px] font-extrabold uppercase">
-                            {t.testType}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {new Date(t.completedAt).toLocaleString("en-US", {
-                            weekday: "short",
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit"
-                          })}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-6 text-xs text-slate-300">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Distance</span>
-                        <span className="font-bold font-mono text-sm text-white">
-                          {t.distance} m
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Final Speed</span>
-                        <span className="font-bold font-mono text-sm text-emerald-400">
-                          {t.finalSpeed.toFixed(1)} km/h
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Duration</span>
-                        <span className="font-bold font-mono text-sm text-slate-900 dark:text-white">
-                          {formatDuration(t.duration)}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Burn</span>
-                        <span className="font-bold font-mono text-sm text-amber-500">
-                          {t.calories} kcal
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))
-              )}
-            </div>
-          )}
-        </motion.div>
-      </AnimatePresence>
+            <form
+              onSubmit={handleAddMeasurement}
+              className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-5 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Scale size={16} strokeWidth={1.5} className="text-[var(--accent-text)]" />
+                <h2 className="text-base font-semibold">Log Measurements</h2>
+              </div>
+              <Input
+                label={`Weight (${weightUnit})`}
+                type="number"
+                step="0.1"
+                placeholder={units === "imperial" ? "163.5" : "74.2"}
+                value={weightInput}
+                onChange={(e) => setWeightInput(e.target.value)}
+                required
+              />
+              <Input
+                label="Body Fat % (optional)"
+                type="number"
+                step="0.1"
+                placeholder="15.0"
+                value={bodyFatInput}
+                onChange={(e) => setBodyFatInput(e.target.value)}
+              />
+              <Input
+                label="Waist cm (optional)"
+                type="number"
+                step="0.5"
+                placeholder="82.0"
+                value={waistInput}
+                onChange={(e) => setWaistInput(e.target.value)}
+              />
+              <Button type="submit" variant="primary" fullWidth>
+                Save Entry
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

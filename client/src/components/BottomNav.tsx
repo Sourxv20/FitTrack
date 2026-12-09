@@ -1,68 +1,128 @@
-import React from "react";
-import { NavLink } from "react-router-dom";
-import { motion } from "framer-motion";
-import { LayoutDashboard, Dumbbell, Footprints, TrendingUp, User } from "lucide-react";
-
-interface NavItem {
-  name: string;
-  path: string;
-  icon: React.ReactNode;
-}
-
-const mobileItems: NavItem[] = [
-  { name: "Home", path: "/dashboard", icon: <LayoutDashboard size={20} /> },
-  { name: "Gym", path: "/gym", icon: <Dumbbell size={20} /> },
-  { name: "Running", path: "/running", icon: <Footprints size={20} /> },
-  { name: "Analytics", path: "/progress", icon: <TrendingUp size={20} /> },
-  { name: "Profile", path: "/profile", icon: <User size={20} /> }
-];
+import React, { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Dumbbell,
+  Footprints,
+  TrendingUp,
+  Plus,
+  Settings,
+  ArrowRight
+} from "lucide-react";
+import { Sheet } from "./ui";
 
 export const BottomNav: React.FC = () => {
+  const [startSheetOpen, setStartSheetOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-1.5 py-1 rounded-[8px] text-[11px] font-medium ${
+      isActive
+        ? "text-[var(--accent-text)] font-semibold"
+        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+    }`;
+
   return (
-    <nav
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0A0F1E]/90 backdrop-blur-2xl border-t border-white/10 px-3 py-2 flex items-center justify-around shadow-2xl"
-      aria-label="Mobile Navigation"
-    >
-      {mobileItems.map((item) => (
-        <NavLink
-          key={item.path}
-          to={item.path}
-          className={({ isActive }) =>
-            `relative flex flex-col items-center justify-center min-w-[56px] min-h-[48px] px-2 py-1 rounded-xl transition-all ${
-              isActive
-                ? "text-white font-bold"
-                : "text-slate-400 hover:text-slate-200"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <div className="relative z-10 flex flex-col items-center">
-                {isActive && (
-                  <motion.div
-                    layoutId="mobileActiveGlow"
-                    className="absolute -inset-2 bg-gradient-to-r from-purple-600/30 via-fuchsia-600/30 to-pink-600/30 rounded-xl blur-sm"
-                    transition={{ type: "spring", stiffness: 400, damping: 28 }}
-                  />
-                )}
-                <div className={`transition-transform duration-200 ${isActive ? "scale-110 text-purple-300" : ""}`}>
-                  {item.icon}
-                </div>
-                <span className="text-[10px] mt-1 tracking-tight font-medium">
-                  {item.name}
-                </span>
-                {isActive && (
-                  <motion.div
-                    layoutId="mobileActiveDot"
-                    className="w-1.5 h-1.5 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full mt-0.5 shadow-[0_0_8px_rgba(217,70,239,0.9)]"
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  />
-                )}
-              </div>
-            </>
-          )}
+    <>
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--blur-overlay)] backdrop-blur-xl border-t border-[var(--border-default)] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around"
+      >
+        <NavLink to="/dashboard" className={navLinkClass}>
+          <LayoutDashboard size={19} strokeWidth={1.5} />
+          <span className="mt-0.5">Home</span>
         </NavLink>
-      ))}
-    </nav>
+
+        <NavLink to="/gym" className={navLinkClass}>
+          <Dumbbell size={19} strokeWidth={1.5} />
+          <span className="mt-0.5">Gym</span>
+        </NavLink>
+
+        <button
+          type="button"
+          onClick={() => setStartSheetOpen(true)}
+          aria-label="Start workout or run"
+          className="flex flex-col items-center justify-center min-w-[52px] min-h-[44px] px-3 py-1 rounded-[8px] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-[11px] cursor-pointer"
+        >
+          <Plus size={19} strokeWidth={2} />
+          <span>Start</span>
+        </button>
+
+        <NavLink to="/running" className={navLinkClass}>
+          <Footprints size={19} strokeWidth={1.5} />
+          <span className="mt-0.5">Run</span>
+        </NavLink>
+
+        <NavLink to="/progress" className={navLinkClass}>
+          <TrendingUp size={19} strokeWidth={1.5} />
+          <span className="mt-0.5">Progress</span>
+        </NavLink>
+      </nav>
+
+      <Sheet
+        isOpen={startSheetOpen}
+        onClose={() => setStartSheetOpen(false)}
+        variant="bottom"
+        title="Start Activity"
+        subtitle="Choose a training discipline to begin"
+      >
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => {
+              setStartSheetOpen(false);
+              navigate("/gym/workout/empty");
+            }}
+            className="w-full flex items-center justify-between p-4 rounded-[12px] bg-[var(--bg-raised)] border border-[var(--border-default)] hover:border-[var(--gym)] text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[8px] bg-[var(--gym-muted)] text-[var(--gym-text)] flex items-center justify-center">
+                <Dumbbell size={20} strokeWidth={1.5} />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Start workout</div>
+                <div className="text-xs text-[var(--text-secondary)]">Empty session or choose from routines</div>
+              </div>
+            </div>
+            <ArrowRight size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStartSheetOpen(false);
+              navigate("/running");
+            }}
+            className="w-full flex items-center justify-between p-4 rounded-[12px] bg-[var(--bg-raised)] border border-[var(--border-default)] hover:border-[var(--run)] text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[8px] bg-[var(--run-muted)] text-[var(--run-text)] flex items-center justify-center">
+                <Footprints size={20} strokeWidth={1.5} />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Start run</div>
+                <div className="text-xs text-[var(--text-secondary)]">GPS route tracking, splits, or Yo-Yo IR1</div>
+              </div>
+            </div>
+            <ArrowRight size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStartSheetOpen(false);
+              navigate("/settings");
+            }}
+            className="w-full flex items-center justify-between px-4 py-3 rounded-[8px] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <Settings size={14} strokeWidth={1.5} />
+              Units, theme & goals
+            </span>
+            <ArrowRight size={14} strokeWidth={1.5} />
+          </button>
+        </div>
+      </Sheet>
+    </>
   );
 };

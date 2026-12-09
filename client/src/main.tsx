@@ -6,7 +6,6 @@ import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
-import "maplibre-gl/dist/maplibre-gl.css";
 import App from "./App.tsx";
 import "./index.css";
 
