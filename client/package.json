@@ -10,12 +10,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/three": "^0.187.0",
     "canvas-confetti": "^1.9.4",
     "framer-motion": "^13.4.6",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.45.0",
+    "maplibre-gl": "^6.21.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3",

@@ -18,6 +18,7 @@ import { Profile } from "./pages/Profile/Profile";
 import { Settings } from "./pages/Settings/Settings";
 import { Landing } from "./pages/Landing/Landing";
 import { NotFound } from "./pages/NotFound/NotFound";
+import { DesignSystem } from "./pages/DesignSystem/DesignSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -53,6 +54,7 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/design-system" element={<DesignSystem />} />
 
                 {/* Protected App Routes */}
                 <Route

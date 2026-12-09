@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
 
 export type ToastType = "success" | "error" | "info" | "warning";
@@ -22,10 +21,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback((message: string, type: ToastType = "info") => {
     const id = Math.random().toString(36).substring(2, 9);
     setToasts((prev) => [...prev, { id, message, type }]);
-
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, 4200);
   }, []);
 
   const removeToast = (id: string) => {
@@ -35,44 +33,44 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const getIcon = (type: ToastType) => {
     switch (type) {
       case "success":
-        return <CheckCircle2 className="text-emerald-500 shrink-0" size={20} />;
+        return <CheckCircle2 className="text-[var(--status-success)] shrink-0" size={18} strokeWidth={1.5} />;
       case "error":
-        return <AlertCircle className="text-rose-500 shrink-0" size={20} />;
+        return <AlertCircle className="text-[var(--status-error)] shrink-0" size={18} strokeWidth={1.5} />;
       case "warning":
-        return <AlertTriangle className="text-amber-500 shrink-0" size={20} />;
+        return <AlertTriangle className="text-[var(--status-warning)] shrink-0" size={18} strokeWidth={1.5} />;
       default:
-        return <Info className="text-blue-500 shrink-0" size={20} />;
+        return <Info className="text-[var(--gym-text)] shrink-0" size={18} strokeWidth={1.5} />;
     }
   };
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Toast Render Container */}
-      <div className="fixed bottom-20 md:bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full">
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-              className="pointer-events-auto flex items-center justify-between gap-3 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl text-slate-800 dark:text-slate-100"
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100%-2rem)]"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            role="status"
+            className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] bg-[var(--bg-raised)] border border-[var(--border-hover)] text-[var(--text-primary)] shadow-lg"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {getIcon(toast.type)}
+              <p className="text-sm font-medium leading-snug">{toast.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeToast(toast.id)}
+              className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)] p-1 rounded-[8px] cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
             >
-              <div className="flex items-center gap-3">
-                {getIcon(toast.type)}
-                <p className="text-sm font-medium leading-snug">{toast.message}</p>
-              </div>
-              <button
-                onClick={() => removeToast(toast.id)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-1"
-                aria-label="Close notification"
-              >
-                <X size={16} />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+              <X size={16} strokeWidth={1.5} />
+            </button>
+          </div>
+        ))}
       </div>
     </ToastContext.Provider>
   );
