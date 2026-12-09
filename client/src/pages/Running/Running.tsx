@@ -161,8 +161,54 @@ export const Running: React.FC = () => {
   const detailMapRef = useRef<HTMLDivElement>(null);
   const detailMapInstanceRef = useRef<L.Map | null>(null);
 
+  // Screen Wake Lock ref & notice state
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const [wakeLockNotice, setWakeLockNotice] = useState<string>(
+    "Keep screen on during active runs so browser GPS updates do not pause."
+  );
+
   // Previous GPS reference point for distance calculation
   const lastLocationRef = useRef<GeolocationPosition | null>(null);
+
+  // Request / release Screen Wake Lock during active runs
+  useEffect(() => {
+    const runIsActive = isRunning && !isPaused;
+
+    async function keepAwake() {
+      try {
+        if ("wakeLock" in navigator && (navigator as any).wakeLock?.request) {
+          wakeLockRef.current = await (navigator as any).wakeLock.request("screen");
+          setWakeLockNotice("Screen Wake Lock active — keep this tab open during your run.");
+        } else {
+          setWakeLockNotice("Keep your screen on during runs; mobile browsers pause GPS when locked.");
+        }
+      } catch {
+        setWakeLockNotice("Keep your screen on during runs; mobile browsers pause GPS when locked.");
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && isRunning && !isPaused) {
+        keepAwake();
+      }
+    };
+
+    if (runIsActive) {
+      keepAwake();
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    } else if (wakeLockRef.current) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+  }, [isRunning, isPaused]);
 
   const { showToast } = useToast();
   const { user } = useAuth();
@@ -992,6 +1038,12 @@ export const Running: React.FC = () => {
 
       {/* GPS Running Section (hidden when in Yo-Yo mode to preserve Leaflet map state) */}
       <div className={activityMode === "gps" ? "space-y-6" : "hidden"}>
+        {/* Browser Wake Lock & GPS Reliability Notice */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 rounded-xl bg-slate-900/90 border border-white/10 text-xs text-slate-300">
+          <span>{wakeLockNotice}</span>
+          <span className="text-slate-400">For long runs with screen locked, use the FitTrack mobile app when available.</span>
+        </div>
+
         {/* Main Running Dashboard Card */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
           {/* Large Timer Display */}

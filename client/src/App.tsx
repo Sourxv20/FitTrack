@@ -17,6 +17,8 @@ import { Progress } from "./pages/Progress/Progress";
 import { Profile } from "./pages/Profile/Profile";
 import { Settings } from "./pages/Settings/Settings";
 import { Landing } from "./pages/Landing/Landing";
+import { NotFound } from "./pages/NotFound/NotFound";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -41,84 +43,86 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
 function App() {
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              {/* Public Routes - Accessible at all times */}
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Routes>
+                {/* Public Routes - Accessible at all times */}
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
 
-              {/* Protected App Routes */}
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/gym"
-                element={
-                  <ProtectedRoute>
-                    <Gym />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/running"
-                element={
-                  <ProtectedRoute>
-                    <Running />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/progress"
-                element={
-                  <ProtectedRoute>
-                    <Progress />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/profile"
-                element={
-                  <ProtectedRoute>
-                    <Profile />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/settings"
-                element={
-                  <ProtectedRoute>
-                    <Settings />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Protected App Routes */}
+                <Route
+                  path="/dashboard"
+                  element={
+                    <ProtectedRoute>
+                      <Dashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/gym"
+                  element={
+                    <ProtectedRoute>
+                      <Gym />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/running"
+                  element={
+                    <ProtectedRoute>
+                      <Running />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/progress"
+                  element={
+                    <ProtectedRoute>
+                      <Progress />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <Profile />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/settings"
+                  element={
+                    <ProtectedRoute>
+                      <Settings />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Standalone Full-screen Workout Mode (Protected, outside standard Layout) */}
-              <Route
-                path="/gym/workout/:planId"
-                element={
-                  <ProtectedWorkoutRoute>
-                    <WorkoutMode />
-                  </ProtectedWorkoutRoute>
-                }
-              />
+                {/* Standalone Full-screen Workout Mode (Protected, outside standard Layout) */}
+                <Route
+                  path="/gym/workout/:planId"
+                  element={
+                    <ProtectedWorkoutRoute>
+                      <WorkoutMode />
+                    </ProtectedWorkoutRoute>
+                  }
+                />
 
-              {/* Landing & Default Routes */}
-              <Route path="/" element={<Landing />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-    </ThemeProvider>
+                {/* Landing & Default Routes */}
+                <Route path="/" element={<Landing />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

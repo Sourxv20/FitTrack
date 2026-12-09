@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /privacy
+Allow: /terms
+Disallow: /dashboard
+Disallow: /gym
+Disallow: /running
+Disallow: /progress
+Disallow: /profile
+Disallow: /settings
+Disallow: /design-system
+
+Sitemap: https://fittrack-pied-five.vercel.app/sitemap.xml
