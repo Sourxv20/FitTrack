@@ -1,759 +1,852 @@
-import { SetTools } from "./SetTools";
-import { useDraft } from "../../utils/useDraft";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, ArrowDown, Check, Plus, Trash2, Timer, Award, Search, Save } from "lucide-react";
-import { workoutService, exerciseService } from "../../services/workoutService";
-import { Exercise, WorkoutSession, WorkoutSet } from "../../types";
-import { useAuth } from "../../context/AuthContext";
-import { useUnits } from "../../context/UnitsContext";
-import { useToast } from "../../context/ToastContext";
-import { DEMO_ROUTINES } from "../../data/demoSeed";
+import { motion, AnimatePresence } from "framer-motion";
+import confetti from "canvas-confetti";
 import {
-  clearActiveWorkoutDraft,
-  loadActiveWorkoutDraft,
-  loadRoutines,
-  saveActiveWorkoutDraft,
-  saveRoutines,
-} from "../../services/localStore";
-import { calculateVolume, convertWeight, epley1RM, toKg } from "../../utils/metrics";
+  X,
+  Play,
+  Pause,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Minus,
+  RotateCcw,
+  Clock,
+  Flame,
+  Award,
+  ArrowRight,
+  Dumbbell,
+  Video,
+  Info,
+  Sparkles
+} from "lucide-react";
+import { workoutService, exerciseService } from "../../services/workoutService";
+import { Exercise, WorkoutPlan, WorkoutSet } from "../../types";
 import { formatDuration } from "../../utils/formatters";
+import { useToast } from "../../context/ToastContext";
+import { ExerciseAnimation } from "../../components/ExerciseAnimation";
 import { playRestTimerBeep } from "../../utils/audio";
-import { Button, Input, Badge, Sheet, EmptyState } from "../../components/ui";
 
-interface SetRow {
-  setType?: WorkoutSet["setType"];
-  effort?: number;
-  repsInReserve?: number;
-  setNumber: number;
-  weightKg: number;
-  reps: number;
-  completed: boolean;
-}
-
-interface ActiveExerciseBlock {
+interface ActiveExercise {
   exercise: Exercise;
-  sets: SetRow[];
+  sets: Array<{
+    setNumber: number;
+    weightKg: number;
+    reps: number;
+    completed: boolean;
+  }>;
 }
 
 export const WorkoutMode: React.FC = () => {
   const { planId } = useParams<{ planId: string }>();
   const [searchParams] = useSearchParams();
   const customExerciseId = searchParams.get("exerciseId");
-  const isResuming = searchParams.get("resume") === "1";
 
-  const { isDemo, user } = useAuth();
-  const { units, weightUnit } = useUnits();
+  const [workoutTitle, setWorkoutTitle] = useState<string>("Active Workout");
+  const [exercisesList, setExercisesList] = useState<ActiveExercise[]>([]);
+  const [currentExIndex, setCurrentExIndex] = useState<number>(0);
+  const [currentSetIndex, setCurrentSetIndex] = useState<number>(0);
+
+  // Timers
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
+  const [isResting, setIsResting] = useState<boolean>(false);
+  const [totalRestDuration, setTotalRestDuration] = useState<number>(90);
+
+  // Completion modal
+  const [isWorkoutComplete, setIsWorkoutComplete] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [savedSessionId, setSavedSessionId] = useState<string | null>(null);
+
+  // Micro-animations
+  const [justCompletedSet, setJustCompletedSet] = useState<boolean>(false);
+
+  // Exercise Demo View: animation | video | guide
+  const [demoMode, setDemoMode] = useState<"animation" | "video" | "guide">("animation");
+
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [workoutTitle, setWorkoutTitle] = useState("Workout Session");
-  const [blocks, setBlocks] = useState<ActiveExerciseBlock[]>([]);
-  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
-  const [history, setHistory] = useState<WorkoutSession[]>([]);
-
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [restSecondsLeft, setRestSecondsLeft] = useState(0);
-  const [isResting, setIsResting] = useState(false);
-
-  const [addExOpen, setAddExOpen] = useState(false);
-  const [exSearch, setExSearch] = useState("");
-  const [summaryOpen, setSummaryOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedRoutineDone, setSavedRoutineDone] = useState(false);
-
-  // Previous best lookup per exerciseId from user's history
-  const previousBestMap = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        lastSets: Array<{ weightKg: number; reps: number }>;
-        bestWeight: number;
-        bestReps: number;
-        bestE1rm: number;
-      }
-    >();
-    // history is newest first
-    for (const session of history) {
-      for (const s of session.sets || []) {
-        if (s.completed === false) continue;
-        const entry = map.get(s.exerciseId) || {
-          lastSets: [],
-          bestWeight: 0,
-          bestReps: 0,
-          bestE1rm: 0,
-        };
-        const est = epley1RM(s.weightKg, s.reps);
-        if (s.weightKg > entry.bestWeight) entry.bestWeight = s.weightKg;
-        if (s.reps > entry.bestReps) entry.bestReps = s.reps;
-        if (est > entry.bestE1rm) entry.bestE1rm = est;
-        map.set(s.exerciseId, entry);
-      }
-    }
-    // Capture most recent session sets per exercise
-    for (const exId of map.keys()) {
-      for (const session of history) {
-        const exSets = (session.sets || []).filter((s) => s.exerciseId === exId);
-        if (exSets.length > 0) {
-          const entry = map.get(exId)!;
-          entry.lastSets = exSets.map((s) => ({ weightKg: s.weightKg, reps: s.reps }));
-          break;
-        }
-      }
-    }
-    return map;
-  }, [history]);
-
-  // Initialize workout blocks & load exercise catalog + history
+  // Load workout plan or custom exercise
   useEffect(() => {
-    let mounted = true;
-    const init = async () => {
+    const initialize = async () => {
       try {
-        const [exCatalog, hist] = await Promise.all([
-          exerciseService.getExercises(),
-          workoutService.getHistory(),
-        ]);
-        if (!mounted) return;
-        setAllExercises(exCatalog);
-        setHistory(Array.isArray(hist) ? hist : []);
-
-        if (isResuming) {
-          const draft = await loadActiveWorkoutDraft();
-          if (draft) {
-            setWorkoutTitle(draft.title);
-            setElapsedSeconds(draft.elapsedSeconds);
-            setBlocks(draft.exercises);
-            return;
-          }
-        }
-
         if (customExerciseId) {
-          const ex = exCatalog.find((e) => e.id === customExerciseId) || exCatalog[0];
+          const ex = await exerciseService.getExerciseById(customExerciseId);
           setWorkoutTitle(ex.name);
-          setBlocks([
+          setExercisesList([
             {
               exercise: ex,
               sets: Array.from({ length: ex.sets || 3 }, (_, i) => ({
                 setNumber: i + 1,
-                weightKg: 0,
+                weightKg: 50,
                 reps: 10,
-                completed: false,
-              })),
-            },
+                completed: false
+              }))
+            }
           ]);
-          return;
-        }
+        } else if (planId) {
+          const plans = await workoutService.getPlans();
+          const targetPlan = plans.find((p) => p.id === planId) || plans[0];
+          setWorkoutTitle(targetPlan.title);
 
-        if (planId === "empty") {
-          setWorkoutTitle("Empty Workout");
-          setBlocks([]);
-          return;
-        }
-
-        if (planId && planId.startsWith("routine-")) {
-          const rId = planId.replace("routine-", "");
-          const routines = loadRoutines(isDemo, DEMO_ROUTINES);
-          const found = routines.find((r) => r.id === rId);
-          if (found) {
-            setWorkoutTitle(found.name);
-            const loadedBlocks: ActiveExerciseBlock[] = found.exerciseIds
-              .map((id) => exCatalog.find((e) => e.id === id))
-              .filter((e): e is Exercise => Boolean(e))
-              .map((ex) => ({
-                exercise: ex,
-                sets: Array.from({ length: found.defaultSets || 3 }, (_, i) => ({
-                  setNumber: i + 1,
-                  weightKg: 0,
-                  reps: 8,
-                  completed: false,
-                })),
-              }));
-            setBlocks(loadedBlocks);
-            return;
-          }
-        }
-
-        const plans = await workoutService.getPlans();
-        const target = plans.find((p) => p.id === planId) || plans[0];
-        if (target) {
-          setWorkoutTitle(target.title);
-          setBlocks(
-            target.exercises.map((pe) => ({
-              exercise: pe.exercise,
-              sets: Array.from({ length: pe.targetSets || 3 }, (_, i) => ({
-                setNumber: i + 1,
-                weightKg: 0,
-                reps: parseInt(pe.targetReps.split("-")[0], 10) || 8,
-                completed: false,
-              })),
+          const list: ActiveExercise[] = targetPlan.exercises.map((pe) => ({
+            exercise: pe.exercise,
+            sets: Array.from({ length: pe.targetSets || 3 }, (_, i) => ({
+              setNumber: i + 1,
+              weightKg: 50,
+              reps: parseInt(pe.targetReps.split("-")[0]) || 10,
+              completed: false
             }))
-          );
+          }));
+          setExercisesList(list);
         }
       } catch (err) {
-        console.error("Workout init error:", err);
-        showToast("Failed to prepare workout.", "error");
+        console.error("Failed to initialize workout:", err);
+        showToast("Error loading workout session.", "error");
+        navigate("/gym");
       }
     };
-    init();
-    return () => {
-      mounted = false;
-    };
-  }, [planId, customExerciseId, isResuming, isDemo, showToast]);
 
-  // Main workout timer
+    initialize();
+  }, [planId, customExerciseId]);
+
+  // Main Elapsed Timer
   useEffect(() => {
-    if (summaryOpen) return;
-    const t = setInterval(() => {
-      setElapsedSeconds((s) => s + 1);
+    if (isPaused || isWorkoutComplete) return;
+
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
     }, 1000);
-    return () => clearInterval(t);
-  }, [summaryOpen]);
 
-  // Rest timer countdown
+    return () => clearInterval(timer);
+  }, [isPaused, isWorkoutComplete]);
+
+  // Rest Timer Countdown
   useEffect(() => {
-    if (!isResting) return;
-    if (restSecondsLeft <= 0) {
-      setIsResting(false);
-      playRestTimerBeep();
-      if ("vibrate" in navigator) {
-        try {
-          navigator.vibrate([150, 80, 150]);
-        } catch {
-          // ignore
-        }
+    if (!isResting || restSecondsLeft <= 0) {
+      if (isResting && restSecondsLeft <= 0) {
+        setIsResting(false);
+        playRestTimerBeep();
+        showToast("Rest time is up! Ready for your next set.", "info");
       }
-      showToast("Rest complete. Ready for next set.", "info");
       return;
     }
-    const t = setInterval(() => setRestSecondsLeft((s) => s - 1), 1000);
-    return () => clearInterval(t);
-  }, [isResting, restSecondsLeft, showToast]);
 
-  useDraft(
-    !summaryOpen && !saving && blocks.length > 0,
-    { planId: planId || "empty", title: workoutTitle, elapsedSeconds, exercises: blocks },
-    saveActiveWorkoutDraft
-  );
+    const timer = setInterval(() => {
+      setRestSecondsLeft((prev) => prev - 1);
+    }, 1000);
 
-  const isSetPR = useCallback(
-    (exerciseId: string, set: SetRow): boolean => {
-      if (!set.completed || set.weightKg <= 0 || set.reps <= 0) return false;
-      const hist = previousBestMap.get(exerciseId);
-      if (!hist) return false; // only flag PR when beating an existing record
-      const est = epley1RM(set.weightKg, set.reps);
-      return est > hist.bestE1rm || set.weightKg > hist.bestWeight;
-    },
-    [previousBestMap]
-  );
+    return () => clearInterval(timer);
+  }, [isResting, restSecondsLeft]);
 
-  const toggleSetCompleted = (blockIdx: number, setIdx: number) => {
-    const block = blocks[blockIdx];
-    const set = block.sets[setIdx];
-    if (!set.completed) {
-      const standard = !set.setType || set.setType === "standard";
-      setIsResting(standard);
-      setRestSecondsLeft(standard ? block.exercise.restSeconds || 90 : 0);
-    }
-    setBlocks((prev) =>
-      prev.map((b, i) =>
-        i !== blockIdx
-          ? b
-          : { ...b, sets: b.sets.map((s, j) => (j === setIdx ? { ...s, completed: !s.completed } : s)) }
-      )
-    );
-  };
+  const currentExercise = exercisesList[currentExIndex];
+  const currentSet = currentExercise?.sets[currentSetIndex];
 
-  const updateSetField = (blockIdx: number, setIdx: number, field: "weightKg" | "reps", rawVal: number) => {
-    const safeVal = Number.isFinite(rawVal) && rawVal >= 0 ? rawVal : 0;
-    const storedKg = field === "weightKg" ? toKg(safeVal, units) : safeVal;
-    setBlocks((prev) =>
-      prev.map((blk, bIdx) =>
-        bIdx !== blockIdx
-          ? blk
-          : {
-              ...blk,
-              sets: blk.sets.map((s, sIdx) => (sIdx === setIdx ? { ...s, [field]: storedKg } : s)),
-            }
-      )
-    );
-  };
-
-  const addSet = (blockIdx: number) => {
-    setBlocks((prev) =>
-      prev.map((blk, bIdx) => {
-        if (bIdx !== blockIdx) return blk;
-        const last = blk.sets[blk.sets.length - 1] || { weightKg: 0, reps: 8 };
-        return {
-          ...blk,
-          sets: [
-            ...blk.sets,
-            {
-              setNumber: blk.sets.length + 1,
-              weightKg: last.weightKg,
-              reps: last.reps,
-              completed: false,
-            },
-          ],
-        };
-      })
-    );
-  };
-
-  const removeSet = (blockIdx: number, setIdx: number) => {
-    setBlocks((prev) =>
-      prev.map((blk, bIdx) => {
-        if (bIdx !== blockIdx) return blk;
-        const filtered = blk.sets.filter((_, idx) => idx !== setIdx).map((s, i) => ({ ...s, setNumber: i + 1 }));
-        return { ...blk, sets: filtered };
-      })
-    );
-  };
-
-  const moveExercise = (blockIdx: number, dir: -1 | 1) => {
-    const targetIdx = blockIdx + dir;
-    if (targetIdx < 0 || targetIdx >= blocks.length) return;
-    setBlocks((prev) => {
+  // Adjust Weight
+  const handleWeightChange = (delta: number) => {
+    if (!currentExercise || !currentSet) return;
+    setExercisesList((prev) => {
       const copy = [...prev];
-      const [item] = copy.splice(blockIdx, 1);
-      copy.splice(targetIdx, 0, item);
+      const targetEx = { ...copy[currentExIndex] };
+      const setsCopy = [...targetEx.sets];
+      setsCopy[currentSetIndex] = {
+        ...setsCopy[currentSetIndex],
+        weightKg: Math.max(0, Math.round((setsCopy[currentSetIndex].weightKg + delta) * 10) / 10)
+      };
+      targetEx.sets = setsCopy;
+      copy[currentExIndex] = targetEx;
       return copy;
     });
   };
 
-  const removeExercise = (blockIdx: number) => {
-    setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
+  // Adjust Reps
+  const handleRepsChange = (delta: number) => {
+    if (!currentExercise || !currentSet) return;
+    setExercisesList((prev) => {
+      const copy = [...prev];
+      const targetEx = { ...copy[currentExIndex] };
+      const setsCopy = [...targetEx.sets];
+      setsCopy[currentSetIndex] = {
+        ...setsCopy[currentSetIndex],
+        reps: Math.max(1, setsCopy[currentSetIndex].reps + delta)
+      };
+      targetEx.sets = setsCopy;
+      copy[currentExIndex] = targetEx;
+      return copy;
+    });
   };
 
-  const addExerciseToWorkout = (ex: Exercise) => {
-    const prev = previousBestMap.get(ex.id);
-    const defaultKg = prev?.lastSets[0]?.weightKg || 40;
-    const defaultReps = prev?.lastSets[0]?.reps || 10;
-    setBlocks((p) => [
-      ...p,
-      {
-        exercise: ex,
-        sets: [
-          { setNumber: 1, weightKg: defaultKg, reps: defaultReps, completed: false },
-          { setNumber: 2, weightKg: defaultKg, reps: defaultReps, completed: false },
-          { setNumber: 3, weightKg: defaultKg, reps: defaultReps, completed: false },
-        ],
-      },
-    ]);
-    setAddExOpen(false);
-    setExSearch("");
+  // Add Set to Current Exercise
+  const handleAddSet = () => {
+    if (!currentExercise) return;
+    setExercisesList((prev) => {
+      const copy = [...prev];
+      const targetEx = { ...copy[currentExIndex] };
+      const nextSetNum = targetEx.sets.length + 1;
+      const lastSet = targetEx.sets[targetEx.sets.length - 1];
+      targetEx.sets.push({
+        setNumber: nextSetNum,
+        weightKg: lastSet ? lastSet.weightKg : 50,
+        reps: lastSet ? lastSet.reps : 10,
+        completed: false
+      });
+      copy[currentExIndex] = targetEx;
+      return copy;
+    });
+    showToast(`Set ${currentExercise.sets.length + 1} added`, "info");
   };
 
-  const completedSetsAll = useMemo(() => {
-    const rows: Array<{ set: WorkoutSet; isPr: boolean; exName: string }> = [];
-    for (const blk of blocks) {
-      for (const s of blk.sets) {
-        if (s.completed) {
-          rows.push({
-            exName: blk.exercise.name,
-            isPr: isSetPR(blk.exercise.id, s),
-            set: {
-              exerciseId: blk.exercise.id,
-              ...s,
-              weightKg: s.weightKg,
-              reps: s.reps,
-              completed: true,
-              exercise: {
-                name: blk.exercise.name,
-                category: blk.exercise.category,
-                muscleGroup: blk.exercise.muscleGroup,
-              },
-            },
-          });
-        }
-      }
+  // Complete Current Set
+  const handleCompleteSet = () => {
+    if (!currentExercise || !currentSet) return;
+
+    // Mark current set completed
+    setExercisesList((prev) => {
+      const copy = [...prev];
+      const targetEx = { ...copy[currentExIndex] };
+      const setsCopy = [...targetEx.sets];
+      setsCopy[currentSetIndex] = {
+        ...setsCopy[currentSetIndex],
+        completed: true
+      };
+      targetEx.sets = setsCopy;
+      copy[currentExIndex] = targetEx;
+      return copy;
+    });
+
+    // Trigger micro-animation
+    setJustCompletedSet(true);
+    setTimeout(() => setJustCompletedSet(false), 1400);
+
+    // Start rest timer
+    const restTime = currentExercise.exercise.restSeconds || 90;
+    setTotalRestDuration(restTime);
+    setRestSecondsLeft(restTime);
+    setIsResting(true);
+
+    // Advance set index or move to next exercise
+    if (currentSetIndex < currentExercise.sets.length - 1) {
+      setCurrentSetIndex((prev) => prev + 1);
+    } else if (currentExIndex < exercisesList.length - 1) {
+      // Last set of exercise, ready for next exercise
+      setCurrentExIndex((prev) => prev + 1);
+      setCurrentSetIndex(0);
+    } else {
+      // Finished all exercises
+      handleFinishWorkout();
     }
-    return rows;
-  }, [blocks, isSetPR]);
+  };
 
-  const totalVolumeKg = useMemo(() => calculateVolume(completedSetsAll.map((r) => r.set)), [completedSetsAll]);
+  // Add 30 seconds to rest
+  const handleAddRestTime = (seconds: number = 30) => {
+    setRestSecondsLeft((prev) => prev + seconds);
+    setTotalRestDuration((prev) => prev + seconds);
+  };
 
-  const prCount = completedSetsAll.filter((r) => r.isPr).length;
+  // Skip rest
+  const handleSkipRest = () => {
+    setIsResting(false);
+    setRestSecondsLeft(0);
+  };
 
-  const handleFinishWorkout = async () => {
-    if (completedSetsAll.length === 0) {
-      showToast("Check off at least one set before finishing.", "warning");
-      return;
+  // Finish Workout
+  const handleFinishWorkout = () => {
+    setIsWorkoutComplete(true);
+    setIsResting(false);
+    // Trigger celebratory confetti
+    try {
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.6 }
+      });
+    } catch {
+      // ignore
     }
+  };
+
+  // Save Workout to Database
+  const handleSaveToDatabase = async () => {
     setSaving(true);
     try {
-      const userWeight = user?.profile?.weight || 74;
-      const estimatedCalories = Math.max(0, Math.round((elapsedSeconds / 60) * (userWeight * 0.085)));
-      const saved = await workoutService.saveSession({
-        workoutPlanId:
-          planId && !planId.startsWith("routine-") && planId !== "empty" && planId !== "custom" ? planId : null,
-        title: workoutTitle.trim() || "Workout Session",
-        durationSeconds: elapsedSeconds,
-        caloriesBurned: estimatedCalories,
-        exercisesCompletedCount: blocks.filter((b) => b.sets.some((s) => s.completed)).length,
-        sets: completedSetsAll.map((r) => r.set),
+      // Flatten all sets
+      const flatSets: WorkoutSet[] = [];
+      let exercisesCount = 0;
+
+      exercisesList.forEach((ex) => {
+        let exHadCompletedSet = false;
+        ex.sets.forEach((s) => {
+          if (s.completed) {
+            exHadCompletedSet = true;
+            flatSets.push({
+              exerciseId: ex.exercise.id,
+              setNumber: s.setNumber,
+              weightKg: s.weightKg,
+              reps: s.reps,
+              completed: true
+            });
+          }
+        });
+        if (exHadCompletedSet) exercisesCount++;
       });
-      await clearActiveWorkoutDraft();
-      setIsResting(false);
-      setSummaryOpen(true);
-      showToast(saved.pending ? "Workout stored on device. Sync pending." : "Workout saved.", "success");
+
+      // Estimated calories
+      const calories = Math.round((elapsedSeconds / 60) * 6.5 + flatSets.length * 3);
+
+      const saved = await workoutService.saveSession({
+        workoutPlanId: planId && planId !== "custom" ? planId : null,
+        title: workoutTitle,
+        durationSeconds: elapsedSeconds,
+        caloriesBurned: calories,
+        exercisesCompletedCount: exercisesCount || exercisesList.length,
+        notes: `Completed ${flatSets.length} sets in Workout Mode.`,
+        sets: flatSets
+      });
+
+      setSavedSessionId(saved.id);
+      showToast("Workout saved to your history!", "success");
+      navigate("/progress");
     } catch (err: any) {
-      showToast(err?.message || "Could not save workout.", "error");
+      showToast(err.message || "Failed to save workout.", "error");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveAsRoutine = () => {
-    if (blocks.length === 0) return;
-    const existing = loadRoutines(isDemo, DEMO_ROUTINES);
-    const created = {
-      id: "rtn_" + Math.random().toString(36).substring(2, 9),
-      name: workoutTitle.trim() || "Saved Routine",
-      focus: Array.from(new Set(blocks.map((b) => b.exercise.category)))
-        .slice(0, 3)
-        .join(" · "),
-      exerciseIds: blocks.map((b) => b.exercise.id),
-      defaultSets: Math.max(1, blocks[0]?.sets.length || 3),
-      createdAt: new Date().toISOString(),
-    };
-    saveRoutines(isDemo, [created, ...existing]);
-    setSavedRoutineDone(true);
-    showToast(`Saved "${created.name}" to your routines.`, "success");
-  };
+  if (!currentExercise) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold text-slate-400">Loading workout environment...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const completedSetsCount = exercisesList.reduce(
+    (total, ex) => total + ex.sets.filter((s) => s.completed).length,
+    0
+  );
+  const totalSetsCount = exercisesList.reduce((total, ex) => total + ex.sets.length, 0);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] pb-24">
-      {/* Top Sticky Bar */}
-      <header className="sticky top-0 z-20 bg-[var(--bg-surface)] border-b border-[var(--border-default)] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="fixed inset-0 z-50 bg-[#0B1B33] text-white flex flex-col justify-between overflow-y-auto font-['Inter']">
+      {/* Top Bar Controls */}
+      <header className="px-6 py-4 flex items-center justify-between border-b border-slate-800 bg-[#0B1B33]/90 backdrop-blur-md sticky top-0 z-20">
+        <div className="flex items-center gap-3">
           <button
-            type="button"
             onClick={() => navigate("/gym")}
-            aria-label="Back to Gym"
-            className="w-9 h-9 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            title="Exit workout"
           >
-            <ArrowLeft size={18} strokeWidth={1.5} />
+            <X size={20} />
           </button>
-          <div className="min-w-0">
-            <input
-              aria-label="Workout title"
-              value={workoutTitle}
-              onChange={(e) => setWorkoutTitle(e.target.value)}
-              className="bg-transparent text-sm sm:text-base font-semibold text-[var(--text-primary)] focus:outline-none border-b border-transparent focus:border-[var(--focus-ring)] truncate w-full max-w-[200px] sm:max-w-xs"
-            />
-            <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] tabular">
-              <span>{formatDuration(elapsedSeconds)}</span>
-              <span>{completedSetsAll.length} sets</span>
-              <span>
-                {convertWeight(totalVolumeKg, units).toLocaleString()} {weightUnit}
-              </span>
-            </div>
+          <div>
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-blue-400 block">
+              WORKOUT MODE
+            </span>
+            <h2 className="text-sm sm:text-base font-bold text-white truncate max-w-[200px] sm:max-w-md">
+              {workoutTitle}
+            </h2>
           </div>
         </div>
 
-        <Button variant="primary" size="md" loading={saving} onClick={handleFinishWorkout}>
-          Finish
-        </Button>
+        {/* Workout Elapsed Timer & Finish Button */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm font-bold font-mono">
+            <Clock size={15} className="text-blue-400" />
+            <span>{formatDuration(elapsedSeconds)}</span>
+          </div>
+
+          <button
+            onClick={() => setIsPaused((prev) => !prev)}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+            title={isPaused ? "Resume workout" : "Pause workout"}
+          >
+            {isPaused ? <Play size={16} className="fill-slate-300" /> : <Pause size={16} />}
+          </button>
+
+          <button
+            onClick={handleFinishWorkout}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition-all"
+          >
+            Finish Workout
+          </button>
+        </div>
       </header>
 
-      {/* Auto Rest Timer Bar */}
-      {isResting && (
-        <div
-          aria-live="polite"
-          className="sticky top-16 z-10 bg-[var(--bg-raised)] border-b border-[var(--accent)]/40 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5 text-sm">
-            <Timer size={16} strokeWidth={1.5} className="text-[var(--accent-text)]" />
-            <span className="font-medium">Rest Timer</span>
-            <span className="text-lg font-bold font-metric tabular text-[var(--accent-text)]">
-              {formatDuration(restSecondsLeft)}
+      {/* Main Interactive Stage */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 flex flex-col justify-center space-y-6">
+        {/* Exercise Progress Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+          <div className="flex items-center gap-3">
+            <span className="px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-400 border border-blue-500/40 text-xs font-extrabold">
+              Exercise {currentExIndex + 1} of {exercisesList.length}
             </span>
+            <h3 className="text-lg sm:text-xl font-extrabold text-white">
+              {currentExercise.exercise.name}
+            </h3>
           </div>
+
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setRestSecondsLeft((s) => Math.max(5, s - 15))}>
-              -15s
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setRestSecondsLeft((s) => s + 15)}>
-              +15s
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setIsResting(false)}>
-              Skip
-            </Button>
+            <button
+              disabled={currentExIndex === 0}
+              onClick={() => {
+                setCurrentExIndex((prev) => prev - 1);
+                setCurrentSetIndex(0);
+              }}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+              title="Previous exercise"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              disabled={currentExIndex === exercisesList.length - 1}
+              onClick={() => {
+                setCurrentExIndex((prev) => prev + 1);
+                setCurrentSetIndex(0);
+              }}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+              title="Next exercise"
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
         </div>
-      )}
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {blocks.length === 0 ? (
-          <EmptyState
-            icon={<Plus size={18} strokeWidth={1.5} />}
-            title="Start adding exercises"
-            description="Build your session on the fly from the 150+ exercise library."
-            actionLabel="Add exercise"
-            onAction={() => setAddExOpen(true)}
-          />
-        ) : (
-          blocks.map((blk, blockIdx) => {
-            const prevInfo = previousBestMap.get(blk.exercise.id);
-            return (
-              <section
-                key={`${blk.exercise.id}-${blockIdx}`}
-                className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] overflow-hidden"
+        {/* Exercise Demonstration Stage: Animation vs Video Demo vs Guide */}
+        <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/90 shadow-xl">
+          {/* Stage Tab Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950/70 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                {demoMode === "animation" ? "BIOMECHANICAL DEMO" : demoMode === "video" ? "OFFICIAL VIDEO DEMO" : "TECHNIQUE CUES"}
+              </span>
+              <span className="text-slate-700 hidden sm:inline">•</span>
+              <span className="text-[11px] font-bold text-blue-400 hidden sm:inline truncate max-w-[200px]">
+                {currentExercise.exercise.name}
+              </span>
+            </div>
+
+            {/* View Mode Pills */}
+            <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+              <button
+                type="button"
+                onClick={() => setDemoMode("animation")}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  demoMode === "animation"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-400 hover:text-white"
+                }`}
               >
-                <div className="px-4 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-[var(--gym-text)] truncate">
-                      {blk.exercise.name}
-                    </h2>
-                    <p className="text-xs text-[var(--text-tertiary)]">
-                      {blk.exercise.category} · {blk.exercise.equipment} · Rest {blk.exercise.restSeconds || 90}s
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => moveExercise(blockIdx, -1)}
-                      disabled={blockIdx === 0}
-                      aria-label={`Move ${blk.exercise.name} up`}
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowUp size={14} strokeWidth={1.5} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moveExercise(blockIdx, 1)}
-                      disabled={blockIdx === blocks.length - 1}
-                      aria-label={`Move ${blk.exercise.name} down`}
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowDown size={14} strokeWidth={1.5} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeExercise(blockIdx)}
-                      aria-label={`Remove ${blk.exercise.name}`}
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer"
-                    >
-                      <Trash2 size={14} strokeWidth={1.5} />
-                    </button>
-                  </div>
-                </div>
+                <Sparkles size={13} />
+                <span>Animation</span>
+              </button>
 
-                <SetTools
-                  exercise={blk.exercise}
-                  all={allExercises}
-                  rows={blk.sets}
-                  last={prevInfo?.lastSets ?? []}
-                  update={(sets) => setBlocks((old) => old.map((b, i) => (i === blockIdx ? { ...b, sets } : b)))}
-                  replace={(exercise) =>
-                    setBlocks((old) =>
-                      old.map((b, i) =>
-                        i === blockIdx ? { ...b, exercise, sets: b.sets.map((s) => ({ ...s, weightKg: 0 })) } : b
-                      )
-                    )
-                  }
-                />
-                <div className="overflow-x-auto">
-                  <table className="ft-sets w-full border-collapse text-left">
-                    <thead>
-                      <tr className="border-b border-[var(--border-default)] text-xs font-medium text-[var(--text-tertiary)]">
-                        <th className="py-2 px-3 w-12">Set</th>
-                        <th className="py-2 px-3">Previous</th>
-                        <th className="py-2 px-3 w-24">{weightUnit}</th>
-                        <th className="py-2 px-3 w-20">Reps</th>
-                        <th className="py-2 px-3 w-24 text-right">Done</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {blk.sets.map((set, setIdx) => {
-                        const prevSet = prevInfo?.lastSets[setIdx];
-                        const pr = isSetPR(blk.exercise.id, set);
-                        return (
-                          <tr
-                            key={set.setNumber}
-                            className={`border-b border-[var(--border-default)] last:border-b-0 tabular ${
-                              set.completed ? "bg-[var(--status-success-bg)]/40" : ""
-                            }`}
-                          >
-                            <td className="py-2 px-3 text-sm font-semibold">{set.setNumber}</td>
-                            <td className="py-2 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                              {prevSet ? `${convertWeight(prevSet.weightKg, units)} × ${prevSet.reps}` : "—"}
-                            </td>
-                            <td className="py-2 px-3">
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                aria-label={`Set ${set.setNumber} weight in ${weightUnit}`}
-                                value={convertWeight(set.weightKg, units)}
-                                onChange={(e) =>
-                                  updateSetField(blockIdx, setIdx, "weightKg", parseFloat(e.target.value))
-                                }
-                                className="w-20 h-9 px-2 rounded-[8px] bg-[var(--bg-base)] border border-[var(--border-default)] text-sm text-[var(--text-primary)] tabular"
-                              />
-                            </td>
-                            <td className="py-2 px-3">
-                              <input
-                                type="number"
-                                min="0"
-                                aria-label={`Set ${set.setNumber} reps`}
-                                value={set.reps}
-                                onChange={(e) =>
-                                  updateSetField(blockIdx, setIdx, "reps", parseInt(e.target.value, 10))
-                                }
-                                className="w-16 h-9 px-2 rounded-[8px] bg-[var(--bg-base)] border border-[var(--border-default)] text-sm text-[var(--text-primary)] tabular"
-                              />
-                            </td>
-                            <td className="py-2 px-3">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {pr && <Badge variant="accent">PR</Badge>}
-                                <button
-                                  type="button"
-                                  role="checkbox"
-                                  aria-checked={set.completed}
-                                  aria-label={`Mark set ${set.setNumber} complete`}
-                                  onClick={() => toggleSetCompleted(blockIdx, setIdx)}
-                                  className={`w-9 h-9 rounded-[8px] border flex items-center justify-center cursor-pointer ${
-                                    set.completed
-                                      ? "bg-[var(--accent)] border-transparent text-[var(--accent-fg)]"
-                                      : "bg-[var(--bg-base)] border-[var(--border-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                                  }`}
-                                >
-                                  <Check size={16} strokeWidth={2} />
-                                </button>
-                                {blk.sets.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => removeSet(blockIdx, setIdx)}
-                                    aria-label={`Delete set ${set.setNumber}`}
-                                    className="w-7 h-9 rounded-[8px] flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--status-error)] cursor-pointer"
-                                  >
-                                    <Trash2 size={13} strokeWidth={1.5} />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+              <button
+                type="button"
+                onClick={() => setDemoMode("video")}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  demoMode === "video"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Play size={13} className="fill-current" />
+                <span>Video Demo</span>
+              </button>
 
-                <div className="px-4 py-2.5 border-t border-[var(--border-default)]">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => addSet(blockIdx)}
-                    leftIcon={<Plus size={14} strokeWidth={1.5} />}
+              <button
+                type="button"
+                onClick={() => setDemoMode("guide")}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                  demoMode === "guide"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Info size={13} />
+                <span>Guide</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Demonstration Content */}
+          {demoMode === "animation" && (
+            <ExerciseAnimation
+              type={currentExercise.exercise.animationType}
+              name={currentExercise.exercise.name}
+              category={currentExercise.exercise.category}
+            />
+          )}
+
+          {demoMode === "video" && (
+            <div className="w-full bg-black p-2 sm:p-4 flex flex-col items-center justify-center">
+              <div className="w-full max-w-2xl aspect-video rounded-xl overflow-hidden shadow-2xl border border-slate-800 bg-slate-950">
+                {currentExercise.exercise.videoUrl ? (
+                  <iframe
+                    src={currentExercise.exercise.videoUrl}
+                    title={`${currentExercise.exercise.name} Video Demonstration`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-slate-400 p-6 space-y-2">
+                    <Video size={36} className="text-slate-600" />
+                    <p className="text-sm font-semibold">Video preview currently unavailable for this exercise.</p>
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center justify-between w-full max-w-2xl mt-3 text-xs text-slate-400 px-1">
+                <span>{currentExercise.exercise.category} • {currentExercise.exercise.muscleGroup}</span>
+                <button
+                  type="button"
+                  onClick={() => setDemoMode("animation")}
+                  className="text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                >
+                  Return to Kinematic Animation →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {demoMode === "guide" && (
+            <div className="p-5 sm:p-6 text-left space-y-4 max-h-[360px] overflow-y-auto">
+              <div>
+                <h5 className="text-xs font-bold text-blue-400 uppercase tracking-wider mb-2">Step-by-Step Form</h5>
+                <ol className="list-decimal list-inside space-y-2 text-xs sm:text-sm text-slate-200">
+                  {(currentExercise.exercise.instructions || []).map((step: string, i: number) => (
+                    <li key={i} className="leading-relaxed">{step}</li>
+                  ))}
+                </ol>
+              </div>
+
+              {(currentExercise.exercise.tips || []).length > 0 && (
+                <div className="pt-2 border-t border-slate-800/80">
+                  <h5 className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">Pro Coaching Cues</h5>
+                  <ul className="list-disc list-inside space-y-1.5 text-xs text-slate-300">
+                    {(currentExercise.exercise.tips || []).map((tip: string, i: number) => (
+                      <li key={i}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Active Set Card with Steppers */}
+        {currentSet && (
+          <div className="relative bg-slate-900/95 border border-slate-800 rounded-2xl p-6 shadow-xl">
+            {/* Set Completed Success Banner Animation */}
+            <AnimatePresence>
+              {justCompletedSet && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.85, y: -10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  className="absolute inset-x-6 -top-3 z-30 py-2 px-4 rounded-xl bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <CheckCircle2 size={16} />
+                  <span>✓ Set completed! Rest timer activated.</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
+                  CURRENT SET
+                </span>
+                <h4 className="text-2xl font-extrabold text-white font-mono mt-0.5">
+                  Set {currentSet.setNumber} <span className="text-slate-500 text-lg">/ {currentExercise.sets.length}</span>
+                </h4>
+              </div>
+
+              {/* Set Pills Overview */}
+              <div className="flex items-center gap-1.5">
+                {currentExercise.sets.map((s, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentSetIndex(idx)}
+                    className={`w-7 h-7 rounded-lg text-xs font-bold transition-all flex items-center justify-center ${
+                      s.completed
+                        ? "bg-emerald-600 text-white"
+                        : idx === currentSetIndex
+                        ? "bg-blue-600 text-white ring-2 ring-blue-400"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-700"
+                    }`}
                   >
-                    Add Set
-                  </Button>
+                    {s.completed ? <Check size={14} /> : s.setNumber}
+                  </button>
+                ))}
+
+                <button
+                  onClick={handleAddSet}
+                  className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs transition-colors"
+                  title="Add extra set"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Steppers Grid: Weight & Reps */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+              {/* Weight Stepper */}
+              <div className="bg-slate-950/80 p-4 rounded-xl border border-slate-800/80 flex flex-col items-center">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                  Weight (kg)
+                </span>
+                <div className="flex items-center gap-3">
+                  <motion.button
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => handleWeightChange(-2.5)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
+                  >
+                    <Minus size={18} />
+                  </motion.button>
+                  <span className="text-3xl font-extrabold text-white font-mono w-24 text-center">
+                    {currentSet.weightKg}
+                  </span>
+                  <motion.button
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => handleWeightChange(2.5)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
+                  >
+                    <Plus size={18} />
+                  </motion.button>
                 </div>
-              </section>
-            );
-          })
+                <div className="flex gap-1.5 mt-3">
+                  {[-5, -2.5, +2.5, +5].map((delta) => (
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
+                      key={delta}
+                      onClick={() => handleWeightChange(delta)}
+                      className="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
+                    >
+                      {delta > 0 ? `+${delta}` : delta}
+                    </motion.button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Reps Stepper */}
+              <div className="bg-slate-950/80 p-4 rounded-xl border border-slate-800/80 flex flex-col items-center">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                  Target Reps
+                </span>
+                <div className="flex items-center gap-3">
+                  <motion.button
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => handleRepsChange(-1)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
+                  >
+                    <Minus size={18} />
+                  </motion.button>
+                  <span className="text-3xl font-extrabold text-white font-mono w-24 text-center">
+                    {currentSet.reps}
+                  </span>
+                  <motion.button
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => handleRepsChange(1)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-lg transition-colors cursor-pointer"
+                  >
+                    <Plus size={18} />
+                  </motion.button>
+                </div>
+                <div className="flex gap-1.5 mt-3">
+                  {[-2, -1, +1, +2].map((delta) => (
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
+                      key={delta}
+                      onClick={() => handleRepsChange(delta)}
+                      className="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
+                    >
+                      {delta > 0 ? `+${delta}` : delta}
+                    </motion.button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Complete Set Action Button */}
+            <motion.button
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleCompleteSet}
+              className="w-full py-4 px-6 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-base rounded-xl shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+            >
+              <Check size={20} />
+              <span>Complete Set</span>
+            </motion.button>
+          </div>
         )}
 
-        <Button
-          variant="secondary"
-          size="lg"
-          fullWidth
-          onClick={() => setAddExOpen(true)}
-          leftIcon={<Plus size={16} strokeWidth={1.5} />}
-        >
-          Add Exercise
-        </Button>
+        {/* Animated Rest Timer Drawer / Box */}
+        <AnimatePresence>
+          {isResting && (
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              className="bg-slate-900/90 border border-blue-500/30 rounded-2xl p-5 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-4">
+                {/* Circular Rest Timer Ring with Breathing Glow */}
+                <motion.div
+                  animate={{ scale: [1, 1.05, 1] }}
+                  transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
+                  className="relative w-14 h-14 flex items-center justify-center shrink-0"
+                >
+                  <svg className="w-14 h-14 -rotate-90">
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="24"
+                      className="stroke-slate-800"
+                      strokeWidth="4"
+                      fill="none"
+                    />
+                    <motion.circle
+                      cx="28"
+                      cy="28"
+                      r="24"
+                      className="stroke-blue-500"
+                      strokeWidth="4"
+                      fill="none"
+                      strokeDasharray={150.79}
+                      animate={{
+                        strokeDashoffset:
+                          150.79 * (1 - (totalRestDuration > 0 ? restSecondsLeft / totalRestDuration : 0))
+                      }}
+                      transition={{ duration: 0.5 }}
+                    />
+                  </svg>
+                  <span className="absolute font-mono font-bold text-xs text-white">
+                    {restSecondsLeft}s
+                  </span>
+                </motion.div>
+
+                <div>
+                  <h4 className="text-sm font-bold text-white">Resting... Take deep breaths</h4>
+                  <p className="text-xs text-slate-400">
+                    Next up: Set {currentSetIndex + 1} of {currentExercise.sets.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleAddRestTime(30)}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 rounded-lg transition-colors"
+                >
+                  +30s Rest
+                </button>
+                <button
+                  onClick={handleSkipRest}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white rounded-lg transition-colors"
+                >
+                  Skip Rest →
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
-      {/* Add Exercise Modal */}
-      <Sheet
-        isOpen={addExOpen}
-        onClose={() => setAddExOpen(false)}
-        title="Add Exercise"
-        subtitle={`${allExercises.length} exercises available`}
-      >
-        <div className="space-y-4">
-          <Input
-            label="Search library"
-            placeholder="Type exercise, muscle, or equipment..."
-            value={exSearch}
-            onChange={(e) => setExSearch(e.target.value)}
-            leftIcon={<Search size={15} strokeWidth={1.5} />}
-          />
-          <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-default)] border border-[var(--border-default)] rounded-[8px]">
-            {allExercises
-              .filter(
-                (e) =>
-                  !exSearch.trim() ||
-                  e.name.toLowerCase().includes(exSearch.toLowerCase()) ||
-                  e.category.toLowerCase().includes(exSearch.toLowerCase())
-              )
-              .slice(0, 50)
-              .map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => addExerciseToWorkout(ex)}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 text-left hover:bg-[var(--bg-raised)] cursor-pointer"
-                >
-                  <div>
-                    <div className="text-sm font-medium">{ex.name}</div>
-                    <div className="text-xs text-[var(--text-tertiary)]">
-                      {ex.category} · {ex.equipment}
-                    </div>
-                  </div>
-                  <Plus size={16} strokeWidth={1.5} className="text-[var(--accent-text)] shrink-0" />
-                </button>
-              ))}
-          </div>
+      {/* Footer Overall Summary Progress */}
+      <footer className="px-6 py-3 border-t border-slate-800 bg-[#0B1B33] flex items-center justify-between text-xs text-slate-400">
+        <div className="flex items-center gap-2">
+          <Dumbbell size={14} className="text-blue-400" />
+          <span>
+            Sets Completed: <strong className="text-white">{completedSetsCount}</strong> of {totalSetsCount}
+          </span>
         </div>
-      </Sheet>
+        <span>FitTrack Pro Runner</span>
+      </footer>
 
-      {/* Post-Workout Summary Modal */}
-      <Sheet
-        isOpen={summaryOpen}
-        onClose={() => navigate("/gym")}
-        title="Workout Complete"
-        subtitle={workoutTitle}
-      >
-        <div className="space-y-5">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
-              <div className="text-xs text-[var(--text-secondary)]">Duration</div>
-              <div className="text-2xl font-bold font-metric tabular mt-1">{formatDuration(elapsedSeconds)}</div>
-            </div>
-            <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
-              <div className="text-xs text-[var(--text-secondary)]">Volume</div>
-              <div className="text-2xl font-bold font-metric tabular text-[var(--gym-text)] mt-1">
-                {convertWeight(totalVolumeKg, units).toLocaleString()} {weightUnit}
-              </div>
-            </div>
-            <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
-              <div className="text-xs text-[var(--text-secondary)]">New PRs</div>
-              <div className="text-2xl font-bold font-metric tabular text-[var(--accent-text)] mt-1 flex items-center gap-1">
-                <Award size={18} strokeWidth={1.5} />
-                {prCount}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <Button
-              variant="secondary"
-              fullWidth
-              disabled={savedRoutineDone || blocks.length === 0}
-              onClick={handleSaveAsRoutine}
-              leftIcon={<Save size={15} strokeWidth={1.5} />}
+      {/* Workout Complete Full-Screen Modal */}
+      <AnimatePresence>
+        {isWorkoutComplete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="bg-slate-900 border border-slate-800 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl space-y-6"
             >
-              {savedRoutineDone ? "Saved to Routines" : "Save as Routine"}
-            </Button>
-            <Button variant="primary" fullWidth onClick={() => navigate("/gym")}>
-              Done
-            </Button>
+              <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto text-2xl font-bold">
+                🎉
+              </div>
+
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
+                  SESSION FINISHED
+                </span>
+                <h3 className="text-2xl font-extrabold text-white font-['Plus_Jakarta_Sans'] mt-1">
+                  WORKOUT COMPLETE!
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  Awesome effort. Every rep counts towards consistency.
+                </p>
+              </div>
+
+              {/* Stats Summary Grid */}
+              <div className="grid grid-cols-2 gap-3 py-2 text-left">
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Duration</span>
+                  <span className="text-lg font-bold text-white font-mono">{formatDuration(elapsedSeconds)}</span>
+                </div>
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Estimated Burn</span>
+                  <span className="text-lg font-bold text-amber-400 font-mono">
+                    ~{Math.round((elapsedSeconds / 60) * 6.5 + completedSetsCount * 3)} kcal
+                  </span>
+                </div>
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Exercises</span>
+                  <span className="text-lg font-bold text-white">{exercisesList.length} completed</span>
+                </div>
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Sets Logged</span>
+                  <span className="text-lg font-bold text-blue-400 font-mono">{completedSetsCount} sets</span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-2 pt-2">
+                <button
+                  onClick={handleSaveToDatabase}
+                  disabled={saving}
+                  className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                >
+                  {saving ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Save Workout to History</span>
+                      <ArrowRight size={16} />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => navigate("/gym")}
+                  className="w-full py-2.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+                >
+                  Discard & Exit
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      </Sheet>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

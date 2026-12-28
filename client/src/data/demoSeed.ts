@@ -12,8 +12,8 @@ const daysAgoDate = (days: number): string => daysAgoIso(days).slice(0, 10);
 
 export const DEMO_USER: User = {
   id: "demo_athlete_alex",
-  name: "Alex Mercer",
-  username: "alexm",
+  name: "Sourav Pandey",
+  username: "sourav20",
   email: "demo@fittrack.app",
   createdAt: daysAgoIso(45, 9),
   profile: {

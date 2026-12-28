@@ -1,16 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sun, Moon, User, Settings, LogOut, Calendar } from "lucide-react";
+import { Bell, Moon, Sun, User, Settings, LogOut, Menu, Search, Sparkles } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { useUnits } from "../context/UnitsContext";
+import { getInitials } from "../utils/formatters";
 import { Logo } from "./Logo";
-import { Avatar } from "./ui";
 
-export const Topbar: React.FC = () => {
-  const { user, isDemo, logout } = useAuth();
+interface TopbarProps {
+  onOpenMobileSidebar?: () => void;
+}
+
+export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileSidebar }) => {
+  const { user, logout } = useAuth();
   const { theme, setTheme, isDark } = useTheme();
-  const { units } = useUnits();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -31,126 +33,139 @@ export const Topbar: React.FC = () => {
     else setTheme(isDark ? "light" : "dark");
   };
 
-  const [today] = useState(() => new Date());
-  const todayFormatted = today.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-
   return (
-    <div className="sticky top-0 z-20">
-      {isDemo && (
-        <div className="bg-[var(--bg-raised)] border-b border-[var(--border-default)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-[var(--text-secondary)]">
-            <strong className="text-[var(--accent-text)] font-semibold">Demo mode</strong>
-            <span className="hidden sm:inline"> · Sample data for this session</span>
-          </span>
-          <Link
-            to="/register"
-            className="inline-flex items-center px-3 py-1 rounded-[8px] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold whitespace-nowrap"
-          >
-            Create free account
-          </Link>
-        </div>
-      )}
-
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link to="/dashboard" className="lg:hidden flex items-center gap-2 shrink-0" aria-label="FitTrack Home">
-            <Logo size="sm" showText />
-          </Link>
-          <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-            <Calendar size={14} strokeWidth={1.5} className="text-[var(--text-tertiary)]" />
-            <span>{todayFormatted}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to="/settings"
-            className="hidden sm:inline-flex items-center px-2.5 h-8 rounded-[8px] bg-[var(--bg-raised)] border border-[var(--border-default)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            {units === "imperial" ? "lb · mi" : "kg · km"}
-          </Link>
-
+    <header className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-3.5 bg-[#080D1A]/75 backdrop-blur-2xl border-b border-white/[0.08]">
+      {/* Mobile Brand & Hamburger / Desktop Status */}
+      <div className="flex items-center gap-3">
+        {onOpenMobileSidebar && (
           <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${isDark ? "light" : "dark"} theme`}
-            title={`Switch to ${isDark ? "light" : "dark"} theme`}
-            className="w-9 h-9 rounded-[8px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)] border border-transparent hover:border-[var(--border-default)] cursor-pointer"
+            onClick={onOpenMobileSidebar}
+            className="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Open Navigation"
           >
-            {isDark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+            <Menu size={20} />
+          </button>
+        )}
+
+        <div className="lg:hidden flex items-center gap-2">
+          <Logo size="sm" animated={true} />
+          <span className="font-black text-white text-base tracking-wider font-['Plus_Jakarta_Sans'] flex items-center">
+            <span>FIT</span>
+            <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">TRACK</span>
+          </span>
+        </div>
+
+        <div className="hidden md:flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+          <p className="text-xs font-bold text-slate-400 tracking-wider">
+            ATHLETE DASHBOARD <span className="text-purple-400 font-mono text-[10px] ml-1">V24</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Center Search Pill (From CodeXR Glassy Dashboard Preview) */}
+      <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
+        <div className="w-full flex items-center gap-2.5 px-3.5 py-1.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 hover:border-purple-500/40 focus-within:border-purple-500/60 transition-all shadow-inner">
+          <Search size={14} className="text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search workouts, routes, telemetry..."
+            className="bg-transparent border-none outline-none w-full text-xs text-white placeholder:text-slate-500 font-medium"
+          />
+          <kbd className="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono text-slate-400 bg-white/5 border border-white/10">
+            ⌘K
+          </kbd>
+        </div>
+      </div>
+
+      {/* Right Controls */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* Theme Toggle */}
+        <button
+          onClick={toggleTheme}
+          className="p-2 sm:p-2.5 rounded-2xl text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer border border-transparent hover:border-white/10"
+          title={`Switch to ${isDark ? "light" : "dark"} mode`}
+          aria-label="Toggle color theme"
+        >
+          {isDark ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
+        </button>
+
+        {/* Notifications Icon with Glowing Badge */}
+        <div className="relative">
+          <button
+            className="p-2 sm:p-2.5 rounded-2xl text-slate-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer border border-transparent hover:border-white/10"
+            aria-label="Notifications"
+          >
+            <Bell size={17} />
+            <span className="absolute top-2 right-2 w-2 h-2 bg-fuchsia-500 rounded-full shadow-[0_0_8px_rgba(217,70,239,0.9)] animate-pulse" />
+          </button>
+        </div>
+
+        {/* User Avatar Dropdown */}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            className="flex items-center gap-2.5 p-1 pl-2 sm:pl-2.5 rounded-2xl hover:bg-white/10 transition-all cursor-pointer border border-transparent hover:border-white/10"
+          >
+            <span className="hidden sm:inline text-xs font-black text-white">
+              {user?.name?.split(" ")[0]}
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 via-purple-600 to-pink-500 text-white flex items-center justify-center font-black text-xs shadow-md shadow-purple-500/20 select-none ring-1 ring-white/20">
+              {getInitials(user?.name) || <User size={14} />}
+            </div>
           </button>
 
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setDropdownOpen((p) => !p)}
-              aria-expanded={dropdownOpen}
-              aria-haspopup="menu"
-              aria-label="Open user menu"
-              className="flex items-center gap-2 p-1 pr-2 rounded-[8px] hover:bg-[var(--bg-raised)] border border-transparent hover:border-[var(--border-default)] cursor-pointer"
-            >
-              <Avatar name={user?.name} size="sm" />
-              <span className="hidden sm:inline text-xs font-medium text-[var(--text-primary)] max-w-[110px] truncate">
-                {user?.name?.split(" ")[0] || "Athlete"}
-              </span>
-            </button>
+          {dropdownOpen && (
+            <div className="absolute right-0 mt-2 w-52 bg-[#0B1528] border border-white/10 rounded-2xl shadow-2xl py-2 z-50 text-white backdrop-blur-xl">
+              <div className="px-4 py-2.5 border-b border-white/10">
+                <p className="text-xs font-bold text-white truncate">
+                  {user?.name}
+                </p>
+                <p className="text-[11px] text-[#FF6B4A] font-mono font-bold truncate">
+                  @{user?.username || user?.name?.toLowerCase().replace(/\s+/g, "_") || "athlete"}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                  {user?.email}
+                </p>
+              </div>
 
-            {dropdownOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-52 bg-[var(--bg-surface)] border border-[var(--border-hover)] rounded-[12px] py-1.5 z-40 shadow-lg"
-              >
-                <div className="px-3 py-2 border-b border-[var(--border-default)]">
-                  <p className="text-xs font-semibold text-[var(--text-primary)] truncate">{user?.name}</p>
-                  <p className="text-[11px] text-[var(--text-secondary)] truncate">{user?.email}</p>
-                </div>
+              <div className="py-1">
+                <Link
+                  to="/profile"
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <User size={15} />
+                  My Profile
+                </Link>
+
+                <Link
+                  to="/settings"
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <Settings size={15} />
+                  Settings & Data
+                </Link>
+              </div>
+
+              <div className="border-t border-white/10 pt-1">
                 <button
-                  type="button"
-                  role="menuitem"
                   onClick={() => {
                     setDropdownOpen(false);
-                    navigate("/profile");
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer"
-                >
-                  <User size={14} strokeWidth={1.5} />
-                  <span>Profile</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setDropdownOpen(false);
-                    navigate("/settings");
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-raised)] cursor-pointer"
-                >
-                  <Settings size={14} strokeWidth={1.5} />
-                  <span>Settings</span>
-                </button>
-                <div className="my-1 border-t border-[var(--border-default)]" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={async () => {
-                    setDropdownOpen(false);
-                    await logout();
+                    logout();
                     navigate("/login");
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--status-error)] hover:bg-[var(--status-error-bg)] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors"
                 >
-                  <LogOut size={14} strokeWidth={1.5} />
-                  <span>{isDemo ? "Exit Demo" : "Sign Out"}</span>
+                  <LogOut size={15} />
+                  Sign Out
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      </header>
-    </div>
+      </div>
+    </header>
   );
 };

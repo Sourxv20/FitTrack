@@ -1,54 +1,33 @@
 import { test, expect } from "@playwright/test";
-test.beforeEach(async ({ page }) => {
-  await page.route("**/api/auth/me", (route) => route.fulfill({ status: 401, json: { message: "Sign in" } }));
-  page.on("pageerror", (error) => console.error(error.message));
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Try demo account" }).click();
-  await expect(page.getByText("Plan week")).toBeVisible();
-});
-test("schedule a run and review reports", async ({ page }) => {
-  await page.screenshot({ path: "test-results/dashboard.png" });
-  await page.getByText("Plan week").click();
-  await page.getByText("Schedule session").click();
-  await expect(page.getByRole("heading", { name: "Outdoor run" })).toBeVisible();
-  await page.goto("/progress");
-  await page.getByText("Monthly report", { exact: true }).click();
-  await expect(page.getByText("Monthly training report")).toBeVisible();
-});
-test("workout draft survives refresh", async ({ page }) => {
-  await page.goto("/gym");
-  await page.getByRole("button", { name: "Start routine" }).first().click();
-  await page.getByLabel("Workout title").fill("Saved workout");
-  await page.getByLabel("Mark set 1 complete").first().click();
-  await page.waitForTimeout(3000);
-  await page.goto("/gym");
-  await page.getByText("Resume workout", { exact: true }).click();
-  await expect(page.getByLabel("Workout title")).toHaveValue("Saved workout");
-  await page.getByRole("button", { name: "Finish", exact: true }).click();
-  await expect(page.getByText("Workout saved.", { exact: true })).toBeVisible();
-});
-test("mobile interval run, draft and offline shell", async ({ page, context }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/running");
-  await page.getByText("Simulate Test Run").waitFor();
-  await page.screenshot({ path: "test-results/running.png", fullPage: true });
-  await page.getByText("Field tests", { exact: true }).click();
-  await page.getByLabel("Test protocol").selectOption("Sprint");
-  await expect(page.getByLabel("Sprint distance (m)")).toBeVisible();
-  await page.getByText("GPS Run", { exact: true }).click();
-  await page.getByRole("radio", { name: "Intervals" }).click();
-  await page.getByText("Simulate Test Run").click();
-  await page.waitForTimeout(3600);
-  await page.reload();
-  await page.getByText("Resume run", { exact: true }).click();
-  await page.waitForTimeout(2400);
-  await page.getByText("Finish & Save Run").click();
-  await expect(page.getByText("Share run card")).toBeVisible();
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+
+for (const width of [1440, 390]) {
+  test("introduction, login and dashboard at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 940 });
+    await page.route("**/api/auth/me", r => r.fulfill({ status:401, json:{} }));
+    await page.goto("/", { waitUntil:"domcontentloaded" });
+    await expect(page.getByRole("heading", { name:/TRAIN SMARTER/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(950);
+    await page.screenshot({path:"test-results/intro"+width+".png"});
+    await expect(page.locator("header a[href='/login']")).toBeInViewport();
+    await page.locator("header a[href='/login']").click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText("Password Login")).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.screenshot({path:"test-results/login"+width+".png"});
+    await page.getByRole("button",{name:/Instant Demo Login/}).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText("Gym Sessions",{exact:true}).first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({path:"test-results/dashboard"+width+".png"});
   });
-  await context.setOffline(true);
-  await page.goto("/dashboard");
-  await expect(page.getByText("Plan week")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+}
+test("intro email is passed to login without appearing in the URL",async ({page})=>{
+  await page.goto("/",{waitUntil:"domcontentloaded"});
+  await page.getByPlaceholder(/email address to start/).fill("athlete@example.com");
+  await page.getByRole("button",{name:"Continue to Login"}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email or Username",{exact:true})).toHaveValue("athlete@example.com");
+  await page.getByRole("button",{name:"Quick Email"}).click();
+  await expect(page.getByPlaceholder("athlete@fittrack.com")).toHaveValue("athlete@example.com");
 });

@@ -1,184 +1,177 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { Sun, Moon, Monitor, ShieldCheck, Bell, CheckCircle2 } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
-import { useUnits } from "../../context/UnitsContext";
 import { useToast } from "../../context/ToastContext";
 import { settingsService } from "../../services/workoutService";
-import { convertDistance, convertWeight, toKg } from "../../utils/metrics";
-import { Button, Input, SegmentedControl, Toggle } from "../../components/ui";
 
 export const Settings: React.FC = () => {
   const { theme, setTheme } = useTheme();
-  const { units, setUnits, goals, setGoals, weightUnit, distUnit } = useUnits();
   const { showToast } = useToast();
 
+  const [units, setUnits] = useState<"metric" | "imperial">("metric");
   const [notifications, setNotifications] = useState<boolean>(true);
-  const [weeklyWorkouts, setWeeklyWorkouts] = useState<string>(String(goals.weeklyWorkoutsTarget));
-  const [weeklyRunDist, setWeeklyRunDist] = useState<string>(
-    String(Math.round(convertDistance(goals.weeklyRunKmTarget, units)))
-  );
-  const [targetWeight, setTargetWeight] = useState<string>(String(convertWeight(goals.targetWeightKg, units)));
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
-    const load = async () => {
+    const fetchSettings = async () => {
       try {
         const s = await settingsService.getSettings();
         if (s.units) setUnits(s.units);
         if (s.notifications !== undefined) setNotifications(s.notifications);
-        if (s.theme) setTheme(s.theme);
-      } catch {
-        // local settings already loaded
+        if (s.theme) setTheme(s.theme as any);
+      } catch (err) {
+        console.error("Failed to load settings:", err);
       }
     };
-    load();
-  }, [setTheme, setUnits]);
+    fetchSettings();
+  }, []);
 
-  const handleUnitChange = (nextUnits: "metric" | "imperial") => {
-    setUnits(nextUnits);
-    setWeeklyRunDist(String(Math.round(convertDistance(goals.weeklyRunKmTarget, nextUnits))));
-    setTargetWeight(String(convertWeight(goals.targetWeightKg, nextUnits)));
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async () => {
     setSaving(true);
     try {
-      const distNum = parseFloat(weeklyRunDist) || 25;
-      const runKm = units === "imperial" ? Math.round((distNum / 0.621371) * 10) / 10 : distNum;
-      const wKg = toKg(parseFloat(targetWeight) || 72, units);
-
-      setGoals({
-        weeklyWorkoutsTarget: Math.max(1, parseInt(weeklyWorkouts, 10) || 4),
-        weeklyRunKmTarget: Math.max(1, runKm),
-        targetWeightKg: Math.max(30, wKg),
-      });
-
       await settingsService.updateSettings({
         theme,
         units,
-        notifications,
+        notifications
       });
-      showToast("Preferences saved.", "success");
+      showToast("Preferences saved successfully!", "success");
     } catch (err: any) {
-      showToast(err?.message || "Failed to save preferences.", "error");
+      showToast(err.message || "Failed to save settings.", "error");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-6 max-w-3xl">
+    <div className="space-y-8 max-w-3xl mx-auto">
       <div>
-        <p className="text-xs font-medium text-[var(--accent-text)] uppercase tracking-wider">Preferences</p>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">Settings</h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Configure appearance, units, weekly training targets, and privacy controls.
+        <span className="text-[11px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">
+          PREFERENCES
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white font-['Plus_Jakarta_Sans'] mt-0.5">
+          Application Settings
+        </h1>
+        <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
+          Customize visual themes, measurement units, and privacy controls.
         </p>
       </div>
 
-      {/* Appearance */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 space-y-4">
+      {/* Theme Settings */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
         <div>
-          <h2 className="text-base font-semibold">Theme</h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Choose Dark, Light, or follow your operating system preference.
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Theme & Appearance</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Select your preferred display theme for the interface.
           </p>
         </div>
-        <SegmentedControl
-          ariaLabel="Application theme"
-          value={theme}
-          onChange={setTheme}
-          options={[
-            { value: "dark", label: "Dark" },
-            { value: "light", label: "Light" },
-            { value: "system", label: "System" },
-          ]}
-        />
-      </section>
 
-      {/* Units */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold">Measurement Units</h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Applies across Dashboard, Gym sets, Running splits, and Progress charts.
-          </p>
+        <div className="grid grid-cols-3 gap-3 pt-2">
+          <button
+            onClick={() => setTheme("light")}
+            className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all ${
+              theme === "light"
+                ? "bg-blue-50 dark:bg-blue-950/40 border-blue-600 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <Sun size={24} className="mb-2" />
+            <span className="text-xs font-bold">Light</span>
+          </button>
+
+          <button
+            onClick={() => setTheme("dark")}
+            className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all ${
+              theme === "dark"
+                ? "bg-blue-50 dark:bg-blue-950/40 border-blue-600 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <Moon size={24} className="mb-2" />
+            <span className="text-xs font-bold">Dark</span>
+          </button>
+
+          <button
+            onClick={() => setTheme("system")}
+            className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all ${
+              theme === "system"
+                ? "bg-blue-50 dark:bg-blue-950/40 border-blue-600 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <Monitor size={24} className="mb-2" />
+            <span className="text-xs font-bold">System</span>
+          </button>
         </div>
-        <SegmentedControl
-          ariaLabel="Measurement units"
-          value={units}
-          onChange={handleUnitChange}
-          options={[
-            { value: "metric", label: "Metric (kg, km)" },
-            { value: "imperial", label: "Imperial (lb, mi)" },
-          ]}
-        />
-      </section>
-
-      {/* Weekly Goals */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold">Weekly Goals</h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Used by Dashboard rings and the Progress body weight goal line.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Input
-            label="Workouts / Week"
-            type="number"
-            min="1"
-            max="14"
-            value={weeklyWorkouts}
-            onChange={(e) => setWeeklyWorkouts(e.target.value)}
-          />
-          <Input
-            label={`Run Distance (${distUnit} / wk)`}
-            type="number"
-            min="1"
-            step="1"
-            value={weeklyRunDist}
-            onChange={(e) => setWeeklyRunDist(e.target.value)}
-          />
-          <Input
-            label={`Target Weight (${weightUnit})`}
-            type="number"
-            step="0.5"
-            value={targetWeight}
-            onChange={(e) => setTargetWeight(e.target.value)}
-          />
-        </div>
-      </section>
-
-      {/* Notifications & Geolocation Privacy */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 space-y-5">
-        <Toggle
-          checked={notifications}
-          onChange={setNotifications}
-          label="Rest Timer & Session Alerts"
-          description="Play sound or vibrate when your gym rest timer completes"
-        />
-
-        <div className="pt-4 border-t border-[var(--border-default)] flex items-start gap-3">
-          <ShieldCheck size={18} strokeWidth={1.5} className="text-[var(--status-success)] shrink-0 mt-0.5" />
-          <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            <strong className="text-[var(--text-primary)] font-semibold">Location Privacy: </strong>
-            Browser geolocation is requested only when starting a run or locating your position. Coordinates
-            remain inside your account.{" "}
-            <Link to="/privacy" className="text-[var(--accent-text)] hover:underline font-medium">
-              Read Privacy Policy
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <div className="flex justify-end">
-        <Button type="submit" variant="primary" size="lg" loading={saving}>
-          Save Preferences
-        </Button>
       </div>
-    </form>
+
+      {/* Measurement Units Settings */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Measurement Units</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Choose whether to track workouts and runs in metric or imperial.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 pt-2">
+          <button
+            onClick={() => setUnits("metric")}
+            className={`p-4 rounded-2xl border text-left transition-all ${
+              units === "metric"
+                ? "bg-blue-50 dark:bg-blue-950/40 border-blue-600 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <h4 className="text-sm font-bold">Metric System</h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Kilometers (km), Kilograms (kg), Meters
+            </p>
+          </button>
+
+          <button
+            onClick={() => setUnits("imperial")}
+            className={`p-4 rounded-2xl border text-left transition-all ${
+              units === "imperial"
+                ? "bg-blue-50 dark:bg-blue-950/40 border-blue-600 text-blue-600 dark:text-blue-400 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <h4 className="text-sm font-bold">Imperial System</h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Miles (mi), Pounds (lbs), Feet
+            </p>
+          </button>
+        </div>
+      </div>
+
+      {/* Location Privacy Disclosure */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-3">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck size={20} className="text-emerald-500" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">Privacy & Geolocation Disclosure</h3>
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          FitTrack uses your device's browser location exclusively while you have an active run in progress to calculate distance and draw your path on OpenStreetMap. Your location data is stored securely in your private database and is never shared, tracked in the background, or transmitted to third parties.
+        </p>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex justify-end pt-2">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-500/25 transition-all disabled:opacity-50"
+        >
+          {saving ? (
+            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+          ) : (
+            <>
+              <CheckCircle2 size={16} />
+              <span>Save All Preferences</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
   );
 };

@@ -1,20 +1,24 @@
 import { test, expect } from "@playwright/test";
-test("coach records two finish times and compares athletes", async ({ page }) => {
-  await page.route("**/api/auth/me", (route) => route.fulfill({ status: 401, json: { message: "Sign in" } }));
-  await page.goto("/login");
-  await page.getByText("Try demo account").click();
-  await expect(page.getByText("Plan week")).toBeVisible();
-  await page.goto("/running");
-  await page.getByText("Field tests", { exact: true }).click();
-  await page.getByLabel("Test protocol").selectOption("Sprint");
-  await page.getByPlaceholder("Alex, Sam, Jo").fill("Ari, Sam");
-  await page.getByText("Start test").click();
-  await page.getByText("Finish · Ari").click();
-  await page.getByText("Finish · Sam").click();
-  await expect(page.getByText(/Ari · 20 m/)).toBeVisible();
-  await expect(page.getByText(/Sam · 20 m/)).toBeVisible();
-  await page.reload();
-  await page.getByText("Field tests", { exact: true }).click();
-  await page.getByLabel("Test protocol").selectOption("Sprint");
-  await expect(page.getByText(/Sam · 20 m/)).toBeVisible();
+test("classic gym, GPS, Yo-Yo IR1, progress and profile screens", async ({page})=>{
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", e=>errors.push(e.message));
+  await page.goto("/login",{waitUntil:"domcontentloaded"});
+  await page.getByRole("button",{name:/Instant Demo Login/}).click();
+  await expect(page.getByText("Gym Sessions",{exact:true})).toBeVisible();
+  for(const [url, title] of [
+    ["/gym","Workout Plans & Exercises"],
+    ["/running","Real GPS Running Tracker"],
+    ["/progress","Progress & Performance"],
+    ["/profile","ATHLETE PROFILE"],
+    ["/settings","Application Settings"]
+  ]){
+    await page.goto(url,{waitUntil:"domcontentloaded"});
+    await expect(page.getByText(title,{exact:true}).first()).toBeVisible();
+    if (url==="/running") {
+      await page.getByRole("button",{name:/Yo-Yo Test/}).first().click();
+      await expect(page.getByText("Yo-Yo Intermittent Recovery Test",{exact:true})).toBeVisible();
+    }
+  }
+  expect(errors).toEqual([]);
 });

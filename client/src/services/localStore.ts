@@ -36,7 +36,7 @@ export interface ActiveRunDraft {
   distanceKm: number;
   routePoints: RoutePoint[];
   isSimulating: boolean;
-  options?: import("../pages/Running/RunTools").Options;
+  options?: { shoe: string; routeName: string; work: number; rest: number; rounds: number; audio: boolean; privateRoute: boolean };
   updatedAt: number;
 }
 

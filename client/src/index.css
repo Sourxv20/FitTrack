@@ -1,161 +1,69 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Barlow Condensed", "Inter", system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-sheet: 16px;
+  --color-primary: #0D9488;
+  --color-primary-light: #14B8A6;
+  --color-accent: #F97316;
+  --color-accent-light: #FB923C;
+  --color-surface: #FFFFFF;
+  --color-canvas: #F0F4F8;
+  --color-canvas-alt: #E8EDF2;
+  --color-heading: #1E293B;
+  --color-body: #475569;
+  --color-muted: #94A3B8;
+  --color-teal-soft: #E0F7F5;
+  --color-blue-soft: #E8F4FD;
+  --color-orange-soft: #FFF3E8;
+  --color-purple-soft: #F3E8FF;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
-
-/* ==========================================================================
-   FITTRACK DESIGN TOKENS (LIGHT DEFAULT OVERRIDDEN BY .dark)
-   3 background levels, 1px borders, electric accent, Gym/Run domain accents
-   ========================================================================== */
 
 :root {
-  color-scheme: light;
-  --bg-base: #F4F6FA;
-  --bg-surface: #FFFFFF;
-  --bg-raised: #E9EEF5;
-
-  --border-default: rgba(15, 23, 42, 0.11);
-  --border-hover: rgba(15, 23, 42, 0.22);
-
-  --text-primary: #0B1220;
-  --text-secondary: #435066;
-  --text-tertiary: #59657B;
-
-  /* Single Brand Accent */
-  --accent: #C6FF3D;
-  --accent-hover: #B8F229;
-  --accent-fg: #0A0E17;
-  --accent-text: #365314;
-  --accent-muted: rgba(101, 163, 13, 0.14);
-
-  /* Domain Colours: Gym vs Running */
-  --gym: #3B5BDB;
-  --gym-text: #2B45B5;
-  --gym-muted: rgba(59, 91, 219, 0.12);
-
-  --run: #E0521B;
-  --run-text: #B93B0C;
-  --run-muted: rgba(224, 82, 27, 0.12);
-
-  /* Status Colours */
-  --status-success: #15803D;
-  --status-success-bg: rgba(21, 128, 61, 0.12);
-  --status-warning: #B45309;
-  --status-warning-bg: rgba(180, 83, 9, 0.12);
-  --status-error: #BE123C;
-  --status-error-bg: rgba(190, 18, 60, 0.12);
-
-  --focus-ring: #2B45B5;
-  --blur-overlay: rgba(244, 246, 250, 0.88);
-}
-
-.dark {
   color-scheme: dark;
-  --bg-base: #0A0E17;
-  --bg-surface: #0F1522;
-  --bg-raised: #151C2C;
-
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.16);
-
-  --text-primary: #E8ECF4;
-  --text-secondary: #9AA4B8;
-  --text-tertiary: #8B97AF;
-
-  /* Single Brand Accent */
-  --accent: #C6FF3D;
-  --accent-hover: #D4FF66;
-  --accent-fg: #0A0E17;
-  --accent-text: #C6FF3D;
-  --accent-muted: rgba(198, 255, 61, 0.12);
-
-  /* Domain Colours: Gym vs Running */
-  --gym: #7C9CFF;
-  --gym-text: #7C9CFF;
-  --gym-muted: rgba(124, 156, 255, 0.14);
-
-  --run: #FF7A45;
-  --run-text: #FF7A45;
-  --run-muted: rgba(255, 122, 69, 0.14);
-
-  /* Status Colours */
-  --status-success: #34D399;
-  --status-success-bg: rgba(52, 211, 153, 0.14);
-  --status-warning: #FBBF24;
-  --status-warning-bg: rgba(251, 191, 36, 0.14);
-  --status-error: #FB7185;
-  --status-error-bg: rgba(251, 113, 133, 0.14);
-
-  --focus-ring: #C6FF3D;
-  --blur-overlay: rgba(10, 14, 23, 0.88);
-}
-
-html {
-  touch-action: manipulation;
-  font-family: var(--font-sans);
-  background-color: var(--bg-base);
-  color: var(--text-primary);
 }
 
 body {
   margin: 0;
   padding: 0;
-  font-family: var(--font-sans);
-  background-color: var(--bg-base);
-  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #080D1A;
+  color: #F8FAFC;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  touch-action: manipulation;
 }
 
-.tabular {
-  font-variant-numeric: tabular-nums;
+/* Clean Card Styles */
+.glass-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -2px rgba(0, 0, 0, 0.03);
+  border-radius: 1.25rem;
 }
 
-.font-metric {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+.soft-card {
+  background: #FFFFFF;
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.6);
 }
 
-/* Accessible Focus Ring */
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+.soft-card:hover {
+  box-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.12);
+  border-color: rgba(203, 213, 225, 0.8);
 }
 
-/* Transitions (150-250ms ease-out, respecting reduced motion) */
-button,
-a,
-input,
-select,
-textarea {
-  transition-property: color, background-color, border-color, opacity, transform;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+/* Smooth micro-interactions */
+button, a {
+  transition-property: color, background-color, border-color, transform, opacity, box-shadow;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* Clean Scrollbars */
+/* Custom modern scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -166,17 +74,20 @@ textarea {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-hover);
+  background: rgba(148, 163, 184, 0.3);
   border-radius: 9999px;
 }
 
-/* Map Containers */
-.leaflet-container,
-.maplibregl-map {
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* Leaflet map styling */
+.leaflet-container {
   width: 100%;
   height: 100%;
-  border-radius: var(--radius-card);
-  z-index: 1;
+  border-radius: 1.5rem;
+  z-index: 10;
 }
 
 @keyframes markerPulse {
@@ -185,8 +96,8 @@ textarea {
     opacity: 0.8;
   }
   50% {
-    transform: scale(1.6);
-    opacity: 0.2;
+    transform: scale(1.8);
+    opacity: 0.15;
   }
   100% {
     transform: scale(0.9);
@@ -197,4 +108,170 @@ textarea {
 .custom-pin-user {
   background: transparent !important;
   border: none !important;
+}
+
+/* Kinetic Typography Marquee */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes marqueeReverse {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 35s linear infinite;
+}
+
+.animate-marquee-reverse {
+  display: flex;
+  width: max-content;
+  animation: marqueeReverse 40s linear infinite;
+}
+
+.animate-marquee:hover,
+.animate-marquee-reverse:hover {
+  animation-play-state: paused;
+}
+
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+/* Float & Ambient Keyframes */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.2deg);
+  }
+}
+
+@keyframes floatReverse {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(9px) rotate(-1.2deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 6.5s ease-in-out infinite;
+}
+
+/* Gentle pulse for accent elements */
+@keyframes gentlePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.02);
+  }
+}
+
+.animate-gentle-pulse {
+  animation: gentlePulse 3s ease-in-out infinite;
+}
+
+/* ============================================================
+   SPATIAL UI DESIGN SYSTEM (VisionOS 3D Glass, Depth & Lighting)
+   ============================================================ */
+
+.spatial-glass {
+  background: rgba(13, 21, 38, 0.65);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 20px 50px -12px rgba(0, 0, 0, 0.55),
+    0 0 25px 0 rgba(139, 92, 246, 0.06);
+}
+
+.spatial-glass-subtle {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+}
+
+.spatial-dock {
+  background: rgba(10, 15, 30, 0.78);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.5),
+    0 25px 60px -15px rgba(0, 0, 0, 0.7),
+    0 0 35px 0 rgba(168, 85, 247, 0.12);
+}
+
+.spatial-pill {
+  position: relative;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
+    0 6px 16px -2px rgba(0, 0, 0, 0.3);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spatial-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1.5px) scale(1.02);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.4),
+    0 10px 24px -4px rgba(168, 85, 247, 0.35);
+}
+
+.spatial-pill:active {
+  transform: translateY(0.5px) scale(0.98);
+}
+
+.spatial-glow-orb {
+  filter: blur(140px);
+  pointer-events: none;
+  border-radius: 9999px;
+}
+
+.spatial-depth-1 {
+  transform: translateZ(10px);
+}
+
+.spatial-depth-2 {
+  transform: translateZ(20px);
+}
+
+.spatial-depth-3 {
+  transform: translateZ(35px);
 }
