@@ -1,3 +1,5 @@
+import { scope, scoped } from "./api";
+import { saveLibrary } from "./sync";
 import { Exercise, RoutePoint, WorkoutSession, Run } from "../types";
 
 export interface SavedRoutine {
@@ -34,6 +36,7 @@ export interface ActiveRunDraft {
   distanceKm: number;
   routePoints: RoutePoint[];
   isSimulating: boolean;
+  options?: import("../pages/Running/RunTools").Options;
   updatedAt: number;
 }
 
@@ -75,8 +78,13 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 async function idbSet(key: string, value: unknown): Promise<void> {
+  if (key.startsWith("ft:demo:")) {
+    sessionStorage.setItem(key, JSON.stringify(value));
+    return;
+  }
   try {
     const db = await openDb();
+    setTimeout(() => db.close(), 0);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_DRAFTS, "readwrite");
       tx.objectStore(STORE_DRAFTS).put(value, key);
@@ -84,17 +92,20 @@ async function idbSet(key: string, value: unknown): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
+    if (key.endsWith(":photos")) throw new Error("Photo storage unavailable");
     try {
       localStorage.setItem(`fittrack_idb_${key}`, JSON.stringify(value));
     } catch {
-      // ignore storage quota errors
+      window.dispatchEvent(new Event("ft-storage-full"));
     }
   }
 }
 
 async function idbGet<T>(key: string): Promise<T | null> {
+  if (key.startsWith("ft:demo:")) return JSON.parse(sessionStorage.getItem(key) || "null");
   try {
     const db = await openDb();
+    setTimeout(() => db.close(), 0);
     const res = await new Promise<T | null>((resolve, reject) => {
       const tx = db.transaction(STORE_DRAFTS, "readonly");
       const req = tx.objectStore(STORE_DRAFTS).get(key);
@@ -114,8 +125,13 @@ async function idbGet<T>(key: string): Promise<T | null> {
 }
 
 async function idbRemove(key: string): Promise<void> {
+  if (key.startsWith("ft:demo:")) {
+    sessionStorage.removeItem(key);
+    return;
+  }
   try {
     const db = await openDb();
+    setTimeout(() => db.close(), 0);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_DRAFTS, "readwrite");
       tx.objectStore(STORE_DRAFTS).delete(key);
@@ -132,13 +148,13 @@ async function idbRemove(key: string): Promise<void> {
   }
 }
 
-export const saveActiveRunDraft = (draft: ActiveRunDraft) => idbSet("active_run", draft);
-export const loadActiveRunDraft = () => idbGet<ActiveRunDraft>("active_run");
-export const clearActiveRunDraft = () => idbRemove("active_run");
+export const saveActiveRunDraft = (draft: ActiveRunDraft) => idbSet(scoped("active_run"), draft);
+export const loadActiveRunDraft = () => idbGet<ActiveRunDraft>(scoped("active_run"));
+export const clearActiveRunDraft = () => idbRemove(scoped("active_run"));
 
-export const saveActiveWorkoutDraft = (draft: ActiveWorkoutDraft) => idbSet("active_workout", draft);
-export const loadActiveWorkoutDraft = () => idbGet<ActiveWorkoutDraft>("active_workout");
-export const clearActiveWorkoutDraft = () => idbRemove("active_workout");
+export const saveActiveWorkoutDraft = (draft: ActiveWorkoutDraft) => idbSet(scoped("active_workout"), draft);
+export const loadActiveWorkoutDraft = () => idbGet<ActiveWorkoutDraft>(scoped("active_workout"));
+export const clearActiveWorkoutDraft = () => idbRemove(scoped("active_workout"));
 
 function getStorage(isDemo: boolean): Storage {
   return isDemo ? sessionStorage : localStorage;
@@ -147,17 +163,18 @@ function getStorage(isDemo: boolean): Storage {
 export function loadRoutines(isDemo: boolean, seed: SavedRoutine[]): SavedRoutine[] {
   const storage = getStorage(isDemo);
   try {
-    const raw = storage.getItem(isDemo ? "ft_demo_routines" : "ft_routines");
+    const raw = storage.getItem(isDemo ? "ft_demo_routines" : scoped("ft_routines"));
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
   }
-  return seed;
+  return isDemo ? seed : [];
 }
 
 export function saveRoutines(isDemo: boolean, routines: SavedRoutine[]): void {
   try {
-    getStorage(isDemo).setItem(isDemo ? "ft_demo_routines" : "ft_routines", JSON.stringify(routines));
+    if (isDemo) sessionStorage.setItem("ft_demo_routines", JSON.stringify(routines));
+    else saveLibrary("ft_routines", routines);
   } catch {
     // ignore
   }
@@ -165,7 +182,7 @@ export function saveRoutines(isDemo: boolean, routines: SavedRoutine[]): void {
 
 export function loadCustomExercises(isDemo: boolean): Exercise[] {
   try {
-    const raw = getStorage(isDemo).getItem(isDemo ? "ft_demo_custom_ex" : "ft_custom_ex");
+    const raw = getStorage(isDemo).getItem(isDemo ? "ft_demo_custom_ex" : scoped("ft_custom_ex"));
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -175,7 +192,8 @@ export function loadCustomExercises(isDemo: boolean): Exercise[] {
 export function saveCustomExercise(isDemo: boolean, ex: Exercise): Exercise[] {
   const list = [ex, ...loadCustomExercises(isDemo)];
   try {
-    getStorage(isDemo).setItem(isDemo ? "ft_demo_custom_ex" : "ft_custom_ex", JSON.stringify(list));
+    if (isDemo) sessionStorage.setItem("ft_demo_custom_ex", JSON.stringify(list));
+    else saveLibrary("ft_custom_ex", list);
   } catch {
     // ignore
   }
@@ -184,7 +202,7 @@ export function saveCustomExercise(isDemo: boolean, ex: Exercise): Exercise[] {
 
 export function loadLocalWorkoutSessions(isDemo: boolean, seed: WorkoutSession[]): WorkoutSession[] {
   try {
-    const key = isDemo ? "ft_demo_workouts" : "ft_local_workouts";
+    const key = isDemo ? "ft_demo_workouts" : scoped("ft_local_workouts");
     const raw = getStorage(isDemo).getItem(key);
     if (raw) return JSON.parse(raw);
   } catch {
@@ -193,11 +211,15 @@ export function loadLocalWorkoutSessions(isDemo: boolean, seed: WorkoutSession[]
   return isDemo ? seed : [];
 }
 
-export function saveLocalWorkoutSession(isDemo: boolean, session: WorkoutSession, seed: WorkoutSession[]): WorkoutSession[] {
+export function saveLocalWorkoutSession(
+  isDemo: boolean,
+  session: WorkoutSession,
+  seed: WorkoutSession[]
+): WorkoutSession[] {
   const current = loadLocalWorkoutSessions(isDemo, seed);
   const updated = [session, ...current.filter((s) => s.id !== session.id)];
   try {
-    const key = isDemo ? "ft_demo_workouts" : "ft_local_workouts";
+    const key = isDemo ? "ft_demo_workouts" : scoped("ft_local_workouts");
     getStorage(isDemo).setItem(key, JSON.stringify(updated));
   } catch {
     // ignore
@@ -228,7 +250,7 @@ export function saveDemoRun(run: Run, seed: Run[]): Run[] {
 
 export function loadBodyMeasurements(isDemo: boolean, seed: BodyMeasurementEntry[]): BodyMeasurementEntry[] {
   try {
-    const key = isDemo ? "ft_demo_measurements" : "ft_measurements";
+    const key = isDemo ? "ft_demo_measurements" : scoped("ft_measurements");
     const raw = getStorage(isDemo).getItem(key);
     if (raw) return JSON.parse(raw);
   } catch {
@@ -247,8 +269,8 @@ export function saveBodyMeasurement(
     a.date.localeCompare(b.date)
   );
   try {
-    const key = isDemo ? "ft_demo_measurements" : "ft_measurements";
-    getStorage(isDemo).setItem(key, JSON.stringify(updated));
+    if (isDemo) sessionStorage.setItem("ft_demo_measurements", JSON.stringify(updated));
+    else saveLibrary("ft_measurements", updated);
   } catch {
     // ignore
   }
@@ -257,7 +279,7 @@ export function saveBodyMeasurement(
 
 export function loadUserGoals(): UserGoals {
   try {
-    const raw = localStorage.getItem("ft_user_goals");
+    const raw = (scope() === "demo" ? sessionStorage : localStorage).getItem(scoped("ft_user_goals"));
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
@@ -265,14 +287,23 @@ export function loadUserGoals(): UserGoals {
   return {
     weeklyWorkoutsTarget: 4,
     weeklyRunKmTarget: 25,
-    targetWeightKg: 72
+    targetWeightKg: 72,
   };
 }
 
 export function saveUserGoals(goals: UserGoals): void {
   try {
-    localStorage.setItem("ft_user_goals", JSON.stringify(goals));
+    saveLibrary("ft_user_goals", goals);
   } catch {
     // ignore
   }
+}
+
+export type LocalPhoto = { id: string; date: string; src: string };
+export const loadPhotos = () => idbGet<LocalPhoto[]>(scoped("photos"));
+export const savePhotos = (items: LocalPhoto[]) => idbSet(scoped("photos"), items);
+export async function clearDeviceData() {
+  const prefix = scoped("");
+  await Promise.all(["photos", "active_run", "active_workout"].map((k) => idbRemove(prefix + k)));
+  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
 }

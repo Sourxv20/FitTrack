@@ -5,15 +5,16 @@
   "type": "module",
   "description": "FITTRACK - Train Smarter. Run Stronger.",
   "scripts": {
-    "dev": "node ../scripts/dev.js",
-    "stop": "node ../scripts/stop.js",
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/dev.mjs --stop",
     "dev:client": "cd client && npm run dev",
     "dev:server": "cd server && npm run dev",
     "build": "cd server && npm run build && cd ../client && npm run build",
+    "lint":"npm --prefix client run lint",
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
-    "test": "cd server && npm run test",
-    "db:migrate": "cd server && npm run db:push",
+    "test": "cd server && npm run test && cd ../client && npm test",
+    "db:migrate": "cd server && npm run db:deploy",
     "db:seed": "cd server && npm run db:seed"
   }
 }

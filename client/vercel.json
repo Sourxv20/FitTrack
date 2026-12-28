@@ -24,6 +24,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://fittrack-backend-lqa6.onrender.com/api/:path*"
+    },
+    {
       "source": "/((?!assets/|exercises/|.*\\..*).*)",
       "destination": "/index.html"
     }

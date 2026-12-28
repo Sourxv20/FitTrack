@@ -1,4 +1,4 @@
-import { RoutePoint, WorkoutSet, Run } from "../types";
+import type { RoutePoint, WorkoutSet, Run } from "../types";
 
 /**
  * Epley estimated one-rep max.
@@ -13,9 +13,7 @@ export function epley1RM(weightKg: number, reps: number): number {
 /**
  * Compute total lifted volume in kg across completed sets.
  */
-export function calculateVolume(
-  sets: Array<{ weightKg: number; reps: number; completed?: boolean }>
-): number {
+export function calculateVolume(sets: Array<{ weightKg: number; reps: number; completed?: boolean }>): number {
   return Math.round(
     sets.reduce((sum, s) => {
       if (s.completed === false) return sum;
@@ -32,72 +30,9 @@ export function paceSecPerKm(meters: number, seconds: number): number {
   return seconds / (meters / 1000);
 }
 
-export function haversineMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-/**
- * Filter raw GPS points: accept only accuracy <= 30m and physically possible speed (<= 9.5 m/s ~ 34.2 km/h).
- */
-export function filterAndMeasureRoute(points: RoutePoint[]): {
-  acceptedPoints: RoutePoint[];
-  distanceMeters: number;
-} {
-  if (!points || points.length === 0) {
-    return { acceptedPoints: [], distanceMeters: 0 };
-  }
-
-  const acceptedPoints: RoutePoint[] = [];
-  let distanceMeters = 0;
-
-  for (const pt of points) {
-    if (pt.accuracy != null && pt.accuracy > 30) {
-      continue;
-    }
-
-    if (acceptedPoints.length === 0) {
-      acceptedPoints.push(pt);
-      continue;
-    }
-
-    const prev = acceptedPoints[acceptedPoints.length - 1];
-    const segMeters = haversineMeters(prev.latitude, prev.longitude, pt.latitude, pt.longitude);
-
-    const tPrev = prev.timestamp ? new Date(prev.timestamp).getTime() : 0;
-    const tCurr = pt.timestamp ? new Date(pt.timestamp).getTime() : 0;
-    const dtSec = tPrev && tCurr ? (tCurr - tPrev) / 1000 : 0;
-
-    if (dtSec > 0) {
-      const impliedMps = segMeters / dtSec;
-      if (impliedMps > 9.5) {
-        // Ignore physically impossible GPS teleport
-        continue;
-      }
-    }
-
-    distanceMeters += segMeters;
-    acceptedPoints.push(pt);
-  }
-
-  return {
-    acceptedPoints,
-    distanceMeters: Math.round(distanceMeters * 10) / 10
-  };
-}
-
+import { route, haversineMeters, timeAt, bestSegments, records } from "../../../server/src/utils/route.ts";
+export { haversineMeters, bestSegments, records };
+export const filterAndMeasureRoute = (points: RoutePoint[]) => route(points);
 export interface RunSplit {
   splitNumber: number;
   distanceLabel: string;
@@ -124,63 +59,28 @@ export function computeRunSplits(
         distanceLabel: `${convertDistance(totalDistanceKm, units).toFixed(2)} ${unitLabel}`,
         paceSecPerKm: avgPace,
         paceFormatted: formatPaceFromSec(avgPace, units),
-        elapsedSeconds: totalSeconds
-      }
+        elapsedSeconds: totalSeconds,
+      },
     ];
   }
 
+  const { samples, timed } = route(points);
+  if (!timed) return computeRunSplits([], totalSeconds, totalDistanceKm, units);
+  const end = samples[samples.length - 1].d;
   const splits: RunSplit[] = [];
-  let accumMeters = 0;
-  let splitStartDist = 0;
-  let splitStartSec = 0;
-  const totalMeasured = filterAndMeasureRoute(points).distanceMeters || totalDistanceKm * 1000;
-
-  let covered = 0;
-  for (let i = 1; i < points.length; i++) {
-    const seg = haversineMeters(
-      points[i - 1].latitude,
-      points[i - 1].longitude,
-      points[i].latitude,
-      points[i].longitude
-    );
-    accumMeters += seg;
-    covered += seg;
-
-    const fraction = totalMeasured > 0 ? covered / totalMeasured : i / (points.length - 1);
-    const estElapsed = Math.round(fraction * totalSeconds);
-
-    if (accumMeters - splitStartDist >= splitTargetMeters) {
-      const splitDist = accumMeters - splitStartDist;
-      const splitTime = Math.max(1, estElapsed - splitStartSec);
-      const secPerKm = paceSecPerKm(splitDist, splitTime);
-      splits.push({
-        splitNumber: splits.length + 1,
-        distanceLabel: `1.00 ${unitLabel}`,
-        paceSecPerKm: secPerKm,
-        paceFormatted: formatPaceFromSec(secPerKm, units),
-        elapsedSeconds: estElapsed
-      });
-      splitStartDist = accumMeters;
-      splitStartSec = estElapsed;
-    }
-  }
-
-  const remainingMeters = accumMeters - splitStartDist;
-  if (remainingMeters >= 80 || splits.length === 0) {
-    const splitTime = Math.max(1, totalSeconds - splitStartSec);
-    const distUsed = Math.max(remainingMeters, totalDistanceKm * 1000 - splitStartDist, 100);
-    const secPerKm = paceSecPerKm(distUsed, splitTime);
-    const shownDist =
-      units === "imperial" ? distUsed / 1609.34 : distUsed / 1000;
+  for (let start = 0; start < end; start += splitTargetMeters) {
+    const finish = Math.min(start + splitTargetMeters, end);
+    if (finish - start < 1 && start > 0) break;
+    const elapsed = timeAt(samples, finish);
+    const pace = paceSecPerKm(finish - start, elapsed - timeAt(samples, start));
     splits.push({
       splitNumber: splits.length + 1,
-      distanceLabel: `${shownDist.toFixed(2)} ${unitLabel}`,
-      paceSecPerKm: secPerKm,
-      paceFormatted: formatPaceFromSec(secPerKm, units),
-      elapsedSeconds: totalSeconds
+      distanceLabel: ((finish - start) / splitTargetMeters).toFixed(2) + " " + unitLabel,
+      paceSecPerKm: pace,
+      paceFormatted: formatPaceFromSec(pace, units),
+      elapsedSeconds: Math.round(elapsed),
     });
   }
-
   return splits;
 }
 
@@ -238,32 +138,29 @@ export function computeTopSetSummary(sets: WorkoutSet[]): string {
 
 export function computeBestRunDistances(runs: Run[]): {
   fastest1kSec: number | null;
+  fastest3kSec: number | null;
+  halfSec: number | null;
   fastest5kSec: number | null;
   fastest10kSec: number | null;
   longestKm: number;
 } {
-  let fastest1kSec: number | null = null;
-  let fastest5kSec: number | null = null;
-  let fastest10kSec: number | null = null;
+  const best: Record<number, number> = {};
   let longestKm = 0;
-
   for (const r of runs) {
-    if (r.distanceKm > longestKm) longestKm = r.distanceKm;
-    if (r.distanceKm <= 0 || r.durationSeconds <= 0) continue;
-    const secPerKm = r.durationSeconds / r.distanceKm;
-    if (r.distanceKm >= 1.0) {
-      const est = Math.round(secPerKm * 1.0);
-      if (fastest1kSec === null || est < fastest1kSec) fastest1kSec = est;
-    }
-    if (r.distanceKm >= 5.0) {
-      const est = Math.round(secPerKm * 5.0);
-      if (fastest5kSec === null || est < fastest5kSec) fastest5kSec = est;
-    }
-    if (r.distanceKm >= 10.0) {
-      const est = Math.round(secPerKm * 10.0);
-      if (fastest10kSec === null || est < fastest10kSec) fastest10kSec = est;
+    if (r.simulated || r.notes?.includes("(simulated)")) continue;
+    longestKm = Math.max(longestKm, r.distanceKm);
+    const times = r.bests ?? bestSegments(r.routePoints || []);
+    for (const distance of records) {
+      const time = times[distance] ?? (r.distanceKm === distance ? r.durationSeconds : null);
+      if (time && (!best[distance] || best[distance] > time)) best[distance] = time;
     }
   }
-
-  return { fastest1kSec, fastest5kSec, fastest10kSec, longestKm };
+  return {
+    fastest1kSec: best[1] ?? null,
+    fastest3kSec: best[3] ?? null,
+    fastest5kSec: best[5] ?? null,
+    fastest10kSec: best[10] ?? null,
+    halfSec: best[21.0975] ?? null,
+    longestKm,
+  };
 }

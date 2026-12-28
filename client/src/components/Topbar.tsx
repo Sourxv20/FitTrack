@@ -31,10 +31,11 @@ export const Topbar: React.FC = () => {
     else setTheme(isDark ? "light" : "dark");
   };
 
-  const todayFormatted = new Date().toLocaleDateString("en-US", {
+  const [today] = useState(() => new Date());
+  const todayFormatted = today.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
-    day: "numeric"
+    day: "numeric",
   });
 
   return (
@@ -43,8 +44,7 @@ export const Topbar: React.FC = () => {
         <div className="bg-[var(--bg-raised)] border-b border-[var(--border-default)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-[var(--text-secondary)]">
             <strong className="text-[var(--accent-text)] font-semibold">Demo mode</strong>
-            {" — "}
-            Exploring sample training data. Edits stay in this browser session only.
+            <span className="hidden sm:inline"> · Sample data for this session</span>
           </span>
           <Link
             to="/register"

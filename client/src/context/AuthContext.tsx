@@ -1,177 +1,147 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { User } from "../types";
+import type { User } from "../types";
 import { authService } from "../services/authService";
+import { switchOwner, transient } from "../services/api";
+import { hydrate, sync } from "../services/sync";
 import { DEMO_USER } from "../data/demoSeed";
-
+import { useToast } from "./ToastContext";
+import { useTheme } from "./ThemeContext";
+import { UnitsProvider } from "./UnitsContext";
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   isDemo: boolean;
   isLoading: boolean;
-  login: (identifier: string, password: string) => Promise<void>;
-  loginWithEmailOnly: (email: string) => Promise<void>;
-  demoLogin: () => Promise<void>;
-  register: (name: string, username: string, email: string, password: string, confirmPassword: string) => Promise<void>;
-  logout: () => Promise<void>;
-  updateUser: (updatedUser: Partial<User>) => void;
-  refreshUser: () => Promise<void>;
-}
-
-const DEMO_SESSION_KEY = "fittrack_demo_session";
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isDemo, setIsDemo] = useState<boolean>(() => {
-    return sessionStorage.getItem(DEMO_SESSION_KEY) === "1";
-  });
-
-  const [user, setUser] = useState<User | null>(() => {
-    if (sessionStorage.getItem(DEMO_SESSION_KEY) === "1") {
-      const demoSaved = sessionStorage.getItem("fittrack_demo_user");
-      return demoSaved ? JSON.parse(demoSaved) : DEMO_USER;
-    }
-    const saved = localStorage.getItem("fittrack_user");
-    return saved ? JSON.parse(saved) : null;
-  });
-
-  const [token, setToken] = useState<string | null>(() => {
-    if (sessionStorage.getItem(DEMO_SESSION_KEY) === "1") {
-      return "demo_session_token";
-    }
-    return localStorage.getItem("fittrack_token");
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  useEffect(() => {
-    const initializeAuth = async () => {
-      if (sessionStorage.getItem(DEMO_SESSION_KEY) === "1") {
-        setIsDemo(true);
-        const demoSaved = sessionStorage.getItem("fittrack_demo_user");
-        setUser(demoSaved ? JSON.parse(demoSaved) : DEMO_USER);
-        setToken("demo_session_token");
-        setIsLoading(false);
-        return;
-      }
-
-      const storedToken = localStorage.getItem("fittrack_token");
-      if (storedToken) {
-        try {
-          const fetchedUser = await authService.getMe();
-          setUser(fetchedUser);
-        } catch {
-          setUser(null);
-          setToken(null);
-        }
-      }
-      setIsLoading(false);
-    };
-
-    initializeAuth();
-  }, []);
-
-  const clearDemoState = () => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    sessionStorage.removeItem("fittrack_demo_user");
-    setIsDemo(false);
-  };
-
-  const login = async (identifier: string, password: string) => {
-    clearDemoState();
-    const data = await authService.login(identifier, password);
-    setUser(data.user);
-    setToken(data.accessToken);
-  };
-
-  const loginWithEmailOnly = async (email: string) => {
-    clearDemoState();
-    const data = await authService.loginWithEmailOnly(email);
-    setUser(data.user);
-    setToken(data.accessToken);
-  };
-
-  const demoLogin = async () => {
-    // Isolated session-scoped demo user: never modifies shared backend data
-    sessionStorage.setItem(DEMO_SESSION_KEY, "1");
-    sessionStorage.setItem("fittrack_demo_user", JSON.stringify(DEMO_USER));
-    setIsDemo(true);
-    setUser(DEMO_USER);
-    setToken("demo_session_token");
-  };
-
-  const register = async (
+  login: (email: string, password: string) => Promise<void>;
+  verify: (email: string, code: string) => Promise<void>;
+  register: (
     name: string,
     username: string,
     email: string,
     password: string,
-    confirmPassword: string
-  ) => {
-    clearDemoState();
-    const data = await authService.register(name, username, email, password, confirmPassword);
-    setUser(data.user);
-    setToken(data.accessToken);
-  };
-
-  const logout = async () => {
-    if (isDemo) {
-      clearDemoState();
-      setUser(null);
-      setToken(null);
-      return;
-    }
-    await authService.logout();
-    setUser(null);
-    setToken(null);
-  };
-
-  const updateUser = (updatedUser: Partial<User>) => {
-    setUser((prev) => {
-      if (!prev) return null;
-      const merged = { ...prev, ...updatedUser };
-      if (isDemo) {
-        sessionStorage.setItem("fittrack_demo_user", JSON.stringify(merged));
-      } else {
-        localStorage.setItem("fittrack_user", JSON.stringify(merged));
+    confirmPassword: string,
+    code: string
+  ) => Promise<void>;
+  logout: () => Promise<void>;
+  demoLogin: () => Promise<void>;
+  updateUser: (u: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
+}
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const demoKey = "fittrack_demo_session";
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { setTheme } = useTheme();
+  const { showToast } = useToast();
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setLoading] = useState(true);
+  const [isDemo, setDemo] = useState(false);
+  const generation = React.useRef(0);
+  const activate = React.useCallback(
+    async (u: User | null, demo = false) => {
+      const attempt = ++generation.current;
+      switchOwner(demo ? "demo" : u?.id || "guest");
+      if (demo) sessionStorage.setItem(demoKey, "1");
+      else sessionStorage.removeItem(demoKey);
+      if (u && !demo) {
+        sessionStorage.setItem("ft-current", JSON.stringify(u));
+        await hydrate().catch(() => undefined);
+        if (attempt !== generation.current) return;
+        void sync();
+      } else sessionStorage.removeItem("ft-current");
+      if (u?.settings && !demo) {
+        setTheme(u.settings.theme);
+        localStorage.setItem("fittrack_units", u.settings.units);
       }
-      return merged;
-    });
-  };
-
-  const refreshUser = async () => {
-    if (isDemo) return;
-    try {
-      const data = await authService.getMe();
-      setUser(data);
-    } catch {
-      // ignore
+      setDemo(demo);
+      setUser(u);
+      setLoading(false);
+    },
+    [setTheme]
+  );
+  useEffect(() => {
+    let alive = true;
+    const initial = generation.current;
+    for (const key of ["fittrack_token", "fittrack_refresh_token", "fittrack_user"])
+      localStorage.removeItem(key);
+    async function init() {
+      try {
+        if (sessionStorage.getItem(demoKey) === "1")
+          await activate(
+            JSON.parse(sessionStorage.getItem("fittrack_demo_user") || "null") || DEMO_USER,
+            true
+          );
+        else {
+          const u = await authService.getMe();
+          if (alive && generation.current === initial) await activate(u);
+        }
+      } catch (err) {
+        if (alive && generation.current === initial)
+          await activate(transient(err) ? JSON.parse(sessionStorage.getItem("ft-current") || "null") : null);
+      } finally {
+        if (alive) setLoading(false);
+      }
     }
+    void init();
+    const retry = () => void sync();
+    const expire = () => void activate(null);
+    const warn = () => showToast("Device storage is full. Your draft could not be saved.", "error");
+    window.addEventListener("ft-storage-full", warn);
+    const interval = setInterval(retry, 30000);
+    window.addEventListener("online", retry);
+    window.addEventListener("ft-expired", expire);
+    return () => {
+      alive = false;
+      window.removeEventListener("ft-storage-full", warn);
+      clearInterval(interval);
+      window.removeEventListener("online", retry);
+      window.removeEventListener("ft-expired", expire);
+    };
+  }, [activate, showToast]);
+  const updateUser = (changes: Partial<User>) => {
+    if (!user) return;
+    const next = { ...user, ...changes };
+    setUser(next);
+    sessionStorage.setItem(isDemo ? "fittrack_demo_user" : "ft-current", JSON.stringify(next));
   };
-
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
         isDemo,
         isLoading,
-        login,
-        loginWithEmailOnly,
-        demoLogin,
-        register,
-        logout,
+        login: async (email, password) => activate(await authService.signIn("login", { email, password })),
+        verify: async (email, code) =>
+          activate(await authService.signIn("verify", { email, code, purpose: "login" })),
+        register: async (name, username, email, password, confirmPassword, code) =>
+          activate(
+            await authService.signIn("register", { name, username, email, password, confirmPassword, code })
+          ),
+        demoLogin: async () => activate(DEMO_USER, true),
+        logout: async () => {
+          if (!isDemo) {
+            try {
+              await authService.logout();
+            } catch {
+              showToast("Connect to sign out securely.", "error");
+              return;
+            }
+          } else
+            for (const k of Object.keys(sessionStorage))
+              if (k.startsWith("ft_demo") || k.startsWith("ft:demo:") || k === "fittrack_demo_user")
+                sessionStorage.removeItem(k);
+          await activate(null);
+        },
+        refreshUser: async () => {
+          if (!isDemo) updateUser(await authService.getMe());
+        },
         updateUser,
-        refreshUser
       }}
     >
-      {children}
+      <UnitsProvider key={user?.id || "guest"}>{children}</UnitsProvider>
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+}
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("Missing auth provider");
+  return ctx;
+}

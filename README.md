@@ -1,3 +1,5 @@
+> **Current setup** — Follow [the upgrade and deployment guide](UPGRADE.md) for authentication, database migrations, scripts and testing. The original notes below describe the earlier version.
+
 # FitTrack — Fitness Tracker
 
 **Train Smarter. Run Stronger.**

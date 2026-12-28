@@ -18,9 +18,7 @@ export const Settings: React.FC = () => {
   const [weeklyRunDist, setWeeklyRunDist] = useState<string>(
     String(Math.round(convertDistance(goals.weeklyRunKmTarget, units)))
   );
-  const [targetWeight, setTargetWeight] = useState<string>(
-    String(convertWeight(goals.targetWeightKg, units))
-  );
+  const [targetWeight, setTargetWeight] = useState<string>(String(convertWeight(goals.targetWeightKg, units)));
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -35,7 +33,7 @@ export const Settings: React.FC = () => {
       }
     };
     load();
-  }, []);
+  }, [setTheme, setUnits]);
 
   const handleUnitChange = (nextUnits: "metric" | "imperial") => {
     setUnits(nextUnits);
@@ -54,13 +52,13 @@ export const Settings: React.FC = () => {
       setGoals({
         weeklyWorkoutsTarget: Math.max(1, parseInt(weeklyWorkouts, 10) || 4),
         weeklyRunKmTarget: Math.max(1, runKm),
-        targetWeightKg: Math.max(30, wKg)
+        targetWeightKg: Math.max(30, wKg),
       });
 
       await settingsService.updateSettings({
         theme,
         units,
-        notifications
+        notifications,
       });
       showToast("Preferences saved.", "success");
     } catch (err: any) {
@@ -95,7 +93,7 @@ export const Settings: React.FC = () => {
           options={[
             { value: "dark", label: "Dark" },
             { value: "light", label: "Light" },
-            { value: "system", label: "System" }
+            { value: "system", label: "System" },
           ]}
         />
       </section>
@@ -114,7 +112,7 @@ export const Settings: React.FC = () => {
           onChange={handleUnitChange}
           options={[
             { value: "metric", label: "Metric (kg, km)" },
-            { value: "imperial", label: "Imperial (lb, mi)" }
+            { value: "imperial", label: "Imperial (lb, mi)" },
           ]}
         />
       </section>
@@ -167,7 +165,8 @@ export const Settings: React.FC = () => {
           <ShieldCheck size={18} strokeWidth={1.5} className="text-[var(--status-success)] shrink-0 mt-0.5" />
           <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
             <strong className="text-[var(--text-primary)] font-semibold">Location Privacy: </strong>
-            Browser geolocation is requested only when starting a run or locating your position. Coordinates remain inside your account.{" "}
+            Browser geolocation is requested only when starting a run or locating your position. Coordinates
+            remain inside your account.{" "}
             <Link to="/privacy" className="text-[var(--accent-text)] hover:underline font-medium">
               Read Privacy Policy
             </Link>

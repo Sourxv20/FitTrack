@@ -1,18 +1,16 @@
+import { headers, scope, scoped, transient } from "./api";
+import { upload, mergePending, writeLocal } from "./sync";
 import { api, API_BASE_URL } from "./api";
 import { defaultWorkoutPlans } from "../data/defaultGymData";
 import { FULL_EXERCISE_CATALOG } from "../data/exerciseCatalog";
+import { DEMO_WORKOUTS, DEMO_RUNS, DEMO_YOYO_TESTS, DEMO_USER } from "../data/demoSeed";
 import {
-  DEMO_WORKOUTS,
-  DEMO_RUNS,
-  DEMO_YOYO_TESTS,
-  DEMO_USER
-} from "../data/demoSeed";
-import {
+  clearDeviceData,
   loadCustomExercises,
   loadDemoRuns,
   loadLocalWorkoutSessions,
   saveDemoRun,
-  saveLocalWorkoutSession
+  saveLocalWorkoutSession,
 } from "./localStore";
 import {
   Exercise,
@@ -26,7 +24,7 @@ import {
   AnalyticsDataPoint,
   UserSettings,
   Profile,
-  YoYoTest
+  YoYoTest,
 } from "../types";
 import { calculateVolume } from "../utils/metrics";
 
@@ -38,7 +36,7 @@ const LOCAL_YOYO_KEY = "fittrack_saved_yoyo_tests";
 function getLocalRuns(): Run[] {
   if (isDemoMode()) return loadDemoRuns(DEMO_RUNS);
   try {
-    const raw = localStorage.getItem(LOCAL_RUNS_KEY);
+    const raw = localStorage.getItem(scoped(LOCAL_RUNS_KEY));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -55,14 +53,19 @@ function saveLocalRuns(runs: Run[]) {
     return;
   }
   try {
-    localStorage.setItem(LOCAL_RUNS_KEY, JSON.stringify(runs));
+    localStorage.setItem(scoped(LOCAL_RUNS_KEY), JSON.stringify(runs));
   } catch {
     // ignore
   }
 }
 
 export const exerciseService = {
-  getExercises: async (params?: { category?: string; difficulty?: string; equipment?: string; search?: string }) => {
+  getExercises: async (params?: {
+    category?: string;
+    difficulty?: string;
+    equipment?: string;
+    search?: string;
+  }) => {
     const custom = loadCustomExercises(isDemoMode());
     let merged: Exercise[] = [...custom, ...FULL_EXERCISE_CATALOG];
 
@@ -82,13 +85,25 @@ export const exerciseService = {
     }
 
     return merged.filter((ex) => {
-      if (params?.category && params.category !== "All" && ex.category.toLowerCase() !== params.category.toLowerCase()) {
+      if (
+        params?.category &&
+        params.category !== "All" &&
+        ex.category.toLowerCase() !== params.category.toLowerCase()
+      ) {
         return false;
       }
-      if (params?.difficulty && params.difficulty !== "All" && ex.difficulty.toLowerCase() !== params.difficulty.toLowerCase()) {
+      if (
+        params?.difficulty &&
+        params.difficulty !== "All" &&
+        ex.difficulty.toLowerCase() !== params.difficulty.toLowerCase()
+      ) {
         return false;
       }
-      if (params?.equipment && params.equipment !== "All" && ex.equipment.toLowerCase() !== params.equipment.toLowerCase()) {
+      if (
+        params?.equipment &&
+        params.equipment !== "All" &&
+        ex.equipment.toLowerCase() !== params.equipment.toLowerCase()
+      ) {
         return false;
       }
       if (params?.search) {
@@ -108,7 +123,7 @@ export const exerciseService = {
     const found = all.find((e) => e.id === id);
     if (found) return found;
     throw new Error("Exercise not found");
-  }
+  },
 };
 
 export const workoutService = {
@@ -144,7 +159,7 @@ export const workoutService = {
   }): Promise<WorkoutSession> => {
     const localSession: WorkoutSession = {
       id: "ws_" + Math.random().toString(36).substring(2, 10),
-      userId: isDemoMode() ? DEMO_USER.id : "usr_active",
+      userId: isDemoMode() ? DEMO_USER.id : scope(),
       workoutPlanId: sessionData.workoutPlanId || null,
       title: sessionData.title,
       startedAt: new Date(Date.now() - sessionData.durationSeconds * 1000).toISOString(),
@@ -153,7 +168,7 @@ export const workoutService = {
       caloriesBurned: sessionData.caloriesBurned,
       exercisesCompletedCount: sessionData.exercisesCompletedCount,
       notes: sessionData.notes || null,
-      sets: sessionData.sets
+      sets: sessionData.sets,
     };
 
     if (isDemoMode()) {
@@ -161,21 +176,9 @@ export const workoutService = {
       return localSession;
     }
 
-    try {
-      const res = await api.post<{ success: boolean; message: string; data: WorkoutSession }>(
-        "/workouts/sessions",
-        sessionData
-      );
-      if (res?.data) {
-        saveLocalWorkoutSession(false, res.data, []);
-        return res.data;
-      }
-    } catch {
-      // Offline fallback: store locally so session isn't lost
-    }
-
-    saveLocalWorkoutSession(false, localSession, []);
-    return localSession;
+    const saved = await upload("/workouts/sessions", localSession);
+    if (!saved.pending) saveLocalWorkoutSession(false, saved, []);
+    return saved;
   },
 
   getHistory: async (): Promise<WorkoutSession[]> => {
@@ -184,13 +187,16 @@ export const workoutService = {
     }
     try {
       const res = await api.get<{ success: boolean; count: number; data: WorkoutSession[] }>("/workouts/history");
-      if (res && Array.isArray(res.data)) {
-        return res.data;
+      try {
+        writeLocal("ft_local_workouts", res.data);
+      } catch {
+        window.dispatchEvent(new Event("ft-storage-full"));
       }
-    } catch {
-      // Fallback to local
+      return mergePending("/workouts/sessions", res.data);
+    } catch (e) {
+      if (!transient(e)) throw e;
     }
-    return loadLocalWorkoutSessions(false, []);
+    return mergePending("/workouts/sessions", loadLocalWorkoutSessions(false, []));
   },
 
   getSessionById: async (id: string): Promise<WorkoutSession> => {
@@ -199,7 +205,7 @@ export const workoutService = {
     if (found) return found;
     const res = await api.get<{ success: boolean; data: WorkoutSession }>(`/workouts/sessions/${id}`);
     return res.data;
-  }
+  },
 };
 
 export const runService = {
@@ -210,10 +216,15 @@ export const runService = {
     caloriesBurned: number;
     notes?: string | null;
     routePoints: RoutePoint[];
+    routeName?: string;
+    shoe?: string;
+    simulated?: boolean;
+    bests?: Record<string, number>;
   }): Promise<{ success: boolean; message: string; data: Run }> => {
     const newRun: Run = {
+      ...runData,
       id: "run_" + Math.random().toString(36).substring(2, 9),
-      userId: isDemoMode() ? DEMO_USER.id : "usr_athlete",
+      userId: isDemoMode() ? DEMO_USER.id : scope(),
       startedAt: new Date(Date.now() - runData.durationSeconds * 1000).toISOString(),
       completedAt: new Date().toISOString(),
       durationSeconds: runData.durationSeconds,
@@ -221,7 +232,7 @@ export const runService = {
       avgPace: runData.avgPace,
       caloriesBurned: runData.caloriesBurned,
       notes: runData.notes || "Outdoor run.",
-      routePoints: runData.routePoints
+      routePoints: runData.routePoints,
     };
 
     if (isDemoMode()) {
@@ -229,24 +240,12 @@ export const runService = {
       return { success: true, message: "Run saved to demo session.", data: newRun };
     }
 
-    try {
-      const res = await api.post<any>("/runs", runData);
-      if (res && res.data) {
-        const saved = res.data.data || res.data;
-        const currentRuns = getLocalRuns();
-        saveLocalRuns([saved, ...currentRuns.filter((r) => r.id !== saved.id)]);
-        return { success: true, message: "Run saved successfully.", data: saved };
-      }
-    } catch {
-      // Offline fallback
-    }
-
-    const currentRuns = getLocalRuns();
-    saveLocalRuns([newRun, ...currentRuns]);
+    const saved = await upload("/runs", newRun);
+    if (!saved.pending) saveLocalRuns([saved, ...getLocalRuns().filter((r) => r.id !== saved.id)]);
     return {
       success: true,
-      message: "Run saved locally.",
-      data: newRun
+      message: saved.pending ? "Saved on device. Sync pending." : "Run saved.",
+      data: saved,
     };
   },
 
@@ -260,16 +259,18 @@ export const runService = {
         const list = Array.isArray(res.data) ? res.data : Array.isArray(res) ? res : null;
         if (list) {
           saveLocalRuns(list);
-          return list;
+          return mergePending<Run>("/runs", list);
         }
       }
-    } catch {
-      // Fallback
+    } catch (e) {
+      if (!transient(e)) throw e;
     }
-    return getLocalRuns();
+    return mergePending("/runs", getLocalRuns());
   },
 
   getRunById: async (id: string): Promise<Run> => {
+    const local = mergePending("/runs", getLocalRuns()).find((r) => r.id === id);
+    if (local?.pending) return local;
     if (!isDemoMode()) {
       try {
         const res = await api.get<any>(`/runs/${id}`);
@@ -283,21 +284,17 @@ export const runService = {
     const current = getLocalRuns();
     const found = current.find((r) => r.id === id);
     if (found) return found;
-    return DEMO_RUNS[0];
+    throw new Error("Run details unavailable.");
   },
 
   deleteRun: async (id: string) => {
     if (!isDemoMode()) {
-      try {
-        await api.delete<{ success: boolean; message: string }>(`/runs/${id}`);
-      } catch {
-        // ignore
-      }
+      await api.delete("/runs/" + id);
     }
     const current = getLocalRuns();
     saveLocalRuns(current.filter((r) => r.id !== id));
     return { success: true, message: "Run deleted." };
-  }
+  },
 };
 
 function computeStreak(dates: string[]): number {
@@ -330,7 +327,7 @@ export const progressService = {
     const [workouts, runs, yoyoTests] = await Promise.all([
       workoutService.getHistory(),
       runService.getRuns(),
-      yoyoService.getTests()
+      yoyoService.getTests(),
     ]);
 
     const totalCalories =
@@ -349,7 +346,7 @@ export const progressService = {
     const allDates = [
       ...workouts.map((w) => w.startedAt),
       ...runs.map((r) => r.startedAt),
-      ...yoyoTests.map((y) => y.completedAt)
+      ...yoyoTests.map((y) => y.completedAt),
     ];
 
     const sortedYoyo = [...yoyoTests].sort((a, b) => b.distance - a.distance);
@@ -374,10 +371,10 @@ export const progressService = {
           level: `Level ${t.finalLevel}.${t.finalShuttle}`,
           distance: t.distance,
           speed: t.finalSpeed,
-          date: t.completedAt.slice(0, 10)
+          date: t.completedAt.slice(0, 10),
         })),
-        history: yoyoTests
-      }
+        history: yoyoTests,
+      },
     };
   },
 
@@ -395,7 +392,15 @@ export const progressService = {
 
     const [workouts, runs] = await Promise.all([workoutService.getHistory(), runService.getRuns()]);
     const daysCount =
-      timeframe === "7d" ? 7 : timeframe === "30d" ? 30 : timeframe === "90d" ? 90 : timeframe === "1y" ? 365 : 180;
+      timeframe === "7d"
+        ? 7
+        : timeframe === "30d"
+          ? 30
+          : timeframe === "90d"
+            ? 90
+            : timeframe === "1y"
+              ? 365
+              : 180;
 
     const points: AnalyticsDataPoint[] = [];
     const today = new Date();
@@ -418,11 +423,11 @@ export const progressService = {
         runDistance: distanceKm,
         calories: workoutCalories + runningCalories,
         workoutsCount: dayWorkouts.length,
-        runsCount: dayRuns.length
+        runsCount: dayRuns.length,
       });
     }
     return points;
-  }
+  },
 };
 
 export const dashboardService = {
@@ -443,7 +448,7 @@ export const dashboardService = {
       workoutService.getHistory(),
       runService.getRuns(),
       workoutService.getTodayPlan(),
-      yoyoService.getTests()
+      yoyoService.getTests(),
     ]);
 
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -483,7 +488,7 @@ export const dashboardService = {
         date: w.startedAt,
         durationMinutes: Math.round(w.durationSeconds / 60),
         calories: w.caloriesBurned,
-        detail: `${Math.round(w.durationSeconds / 60)} min · ${calculateVolume(w.sets).toLocaleString()} kg`
+        detail: `${Math.round(w.durationSeconds / 60)} min · ${calculateVolume(w.sets).toLocaleString()} kg`,
       })),
       ...runs.map((r) => ({
         id: r.id,
@@ -492,8 +497,8 @@ export const dashboardService = {
         date: r.startedAt,
         durationMinutes: Math.round(r.durationSeconds / 60),
         calories: r.caloriesBurned,
-        detail: `${r.avgPace} · ${Math.round(r.durationSeconds / 60)} min`
-      }))
+        detail: `${r.avgPace} · ${Math.round(r.durationSeconds / 60)} min`,
+      })),
     ]
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 8);
@@ -504,12 +509,12 @@ export const dashboardService = {
     return {
       greeting: "",
       user: {
-        id: currentUser?.id || "usr_athlete",
+        id: currentUser?.id || scope(),
         name: currentUser?.name || "Athlete",
         email: currentUser?.email || "athlete@fittrack.app",
         dailyCalorieTarget: calTarget,
         fitnessGoal: currentUser?.profile?.fitnessGoal || "Build muscle",
-        runningGoal: currentUser?.profile?.runningGoal || "5K Run"
+        runningGoal: currentUser?.profile?.runningGoal || "5K Run",
       },
       stats: {
         todayCalories,
@@ -517,7 +522,7 @@ export const dashboardService = {
         calorieProgressPercent: Math.min(100, Math.round((todayCalories / calTarget) * 100)),
         currentStreak: computeStreak(allDates),
         totalWorkouts: workouts.length,
-        totalRunningDistance
+        totalRunningDistance,
       },
       todayActivity: {
         hasDoneWorkout: workouts.some((w) => w.startedAt.slice(0, 10) === todayIso),
@@ -529,9 +534,9 @@ export const dashboardService = {
               focus: todayPlan.focus,
               duration: todayPlan.duration,
               targetCalories: todayPlan.targetCalories,
-              exercisesCount: todayPlan.exercises.length
+              exercisesCount: todayPlan.exercises.length,
             }
-          : null
+          : null,
       },
       weeklyBreakdown,
       recentActivity,
@@ -544,11 +549,11 @@ export const dashboardService = {
             finalShuttle: yoyoTests[0].finalShuttle,
             finalSpeed: yoyoTests[0].finalSpeed,
             distance: yoyoTests[0].distance,
-            completedAt: yoyoTests[0].completedAt
+            completedAt: yoyoTests[0].completedAt,
           }
-        : null
+        : null,
     };
-  }
+  },
 };
 
 function triggerBlobDownload(filename: string, content: string, mimeType: string) {
@@ -581,32 +586,15 @@ export const profileService = {
       return user;
     }
 
-    try {
-      const res = await api.put<{ success: boolean; message: string; data: any }>("/profile", data);
-      return res.data;
-    } catch (err: any) {
-      const saved = localStorage.getItem("fittrack_user");
-      if (saved) {
-        const user = JSON.parse(saved);
-        if (data.name) user.name = data.name.trim();
-        if (data.username) user.username = data.username.trim().replace(/^@/, "").toLowerCase();
-        user.profile = { ...(user.profile || {}), ...data };
-        localStorage.setItem("fittrack_user", JSON.stringify(user));
-        return user;
-      }
-      throw err;
-    }
+    return (await api.put<{ data: any }>("/profile", data)).data;
   },
 
-  /**
-   * Secure export: uses Authorization header (never puts JWT in URL) and falls back cleanly to local CSV/JSON/GPX generation.
-   */
   exportData: async (format: "json" | "csv" | "gpx" = "csv") => {
-    const token = localStorage.getItem("fittrack_token");
-    if (!isDemoMode() && token && !token.startsWith("secure_jwt_") && !token.startsWith("email_jwt_")) {
+    if (!isDemoMode()) {
       try {
         const res = await fetch(`${API_BASE_URL}/profile/export?format=${format}`, {
-          headers: { Authorization: `Bearer ${token}` }
+          credentials: "include",
+          headers: headers(),
         });
         if (res.ok) {
           const text = await res.text();
@@ -614,13 +602,14 @@ export const profileService = {
             format === "json"
               ? "application/json"
               : format === "gpx"
-              ? "application/gpx+xml"
-              : "text/csv;charset=utf-8";
+                ? "application/gpx+xml"
+                : "text/csv;charset=utf-8";
           triggerBlobDownload(`fittrack-export.${format}`, text, mime);
           return;
         }
+        throw new Error("Export unavailable");
       } catch {
-        // Fallback to local export generation
+        throw new Error("Could not download your export. Check your connection.");
       }
     }
 
@@ -656,7 +645,7 @@ export const profileService = {
 
     // CSV export covering workouts and runs
     const rows: string[] = [
-      "type,date,title,duration_seconds,distance_km,avg_pace,total_volume_kg,sets_count,notes"
+      "type,date,title,duration_seconds,distance_km,avg_pace,total_volume_kg,sets_count,notes",
     ];
     for (const w of workouts) {
       const vol = calculateVolume(w.sets || []);
@@ -676,12 +665,13 @@ export const profileService = {
 
   deleteAccount: async () => {
     if (isDemoMode()) {
-      sessionStorage.clear();
+      await clearDeviceData();
       return { success: true, message: "Demo session cleared." };
     }
     const res = await api.delete<{ success: boolean; message: string }>("/profile/account");
+    await clearDeviceData();
     return res;
-  }
+  },
 };
 
 export const settingsService = {
@@ -702,7 +692,7 @@ export const settingsService = {
       userId: isDemoMode() ? DEMO_USER.id : "local",
       theme: savedTheme,
       units: savedUnits,
-      notifications: savedNotif
+      notifications: savedNotif,
     };
   },
 
@@ -714,12 +704,7 @@ export const settingsService = {
     }
 
     if (!isDemoMode()) {
-      try {
-        const res = await api.put<{ success: boolean; message: string; data: UserSettings }>("/settings", settings);
-        if (res?.data) return res.data;
-      } catch {
-        // Keep local persistence cleanly
-      }
+      return (await api.put<{ data: UserSettings }>("/settings", settings)).data;
     }
 
     return {
@@ -727,9 +712,9 @@ export const settingsService = {
       userId: isDemoMode() ? DEMO_USER.id : "local",
       theme: settings.theme || "dark",
       units: settings.units || "metric",
-      notifications: settings.notifications ?? true
+      notifications: settings.notifications ?? true,
     };
-  }
+  },
 };
 
 function getLocalYoYoTests(): YoYoTest[] {
@@ -743,7 +728,7 @@ function getLocalYoYoTests(): YoYoTest[] {
     return DEMO_YOYO_TESTS;
   }
   try {
-    const raw = localStorage.getItem(LOCAL_YOYO_KEY);
+    const raw = localStorage.getItem(scoped(LOCAL_YOYO_KEY));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -760,7 +745,7 @@ function saveLocalYoYoTests(tests: YoYoTest[]) {
     return;
   }
   try {
-    localStorage.setItem(LOCAL_YOYO_KEY, JSON.stringify(tests));
+    localStorage.setItem(scoped(LOCAL_YOYO_KEY), JSON.stringify(tests));
   } catch {
     // ignore
   }
@@ -779,7 +764,7 @@ export const yoyoService = {
   }): Promise<YoYoTest> => {
     const newTest: YoYoTest = {
       id: "yoyo_" + Math.random().toString(36).substring(2, 9),
-      userId: isDemoMode() ? DEMO_USER.id : "usr_athlete",
+      userId: isDemoMode() ? DEMO_USER.id : scope(),
       testType: data.testType || "Yo-Yo IR1",
       level: `Level ${data.finalLevel}.${data.finalShuttle}`,
       finalLevel: data.finalLevel,
@@ -788,48 +773,29 @@ export const yoyoService = {
       distance: data.distance,
       duration: data.duration,
       calories: data.calories,
-      completedAt: data.completedAt || new Date().toISOString()
+      completedAt: data.completedAt || new Date().toISOString(),
     };
 
     if (!isDemoMode()) {
-      try {
-        const res = await api.post<any>("/yoyo-tests", data);
-        if (res && res.data) {
-          const saved: YoYoTest = res.data.data || res.data;
-          const currentTests = getLocalYoYoTests();
-          saveLocalYoYoTests([saved, ...currentTests.filter((t) => t.id !== saved.id)]);
-          return saved;
-        }
-      } catch {
-        // Fallback
-      }
+      const saved = await upload("/yoyo-tests", newTest);
+      if (!saved.pending) saveLocalYoYoTests([saved, ...getLocalYoYoTests()]);
+      return saved;
     }
-
-    const currentTests = getLocalYoYoTests();
-    saveLocalYoYoTests([newTest, ...currentTests]);
+    saveLocalYoYoTests([newTest, ...getLocalYoYoTests()]);
     return newTest;
   },
-
   getTests: async (): Promise<YoYoTest[]> => {
-    if (!isDemoMode()) {
+    if (!isDemoMode())
       try {
-        const res = await api.get<any>("/yoyo-tests");
-        if (res) {
-          const list = Array.isArray(res.data) ? res.data : Array.isArray(res) ? res : null;
-          if (list) {
-            saveLocalYoYoTests(list);
-            return list;
-          }
-        }
-      } catch {
-        // Fallback
+        const result = await api.get<{ data: YoYoTest[] }>("/yoyo-tests");
+        saveLocalYoYoTests(result.data);
+      } catch (e) {
+        if (!transient(e)) throw e;
       }
-    }
-    return getLocalYoYoTests();
+    return mergePending("/yoyo-tests", getLocalYoYoTests());
   },
-
-  getTestById: async (id: string): Promise<YoYoTest> => {
+  getTestById: async (id: string) => {
     const current = getLocalYoYoTests();
     return current.find((t) => t.id === id) || DEMO_YOYO_TESTS[0];
-  }
+  },
 };

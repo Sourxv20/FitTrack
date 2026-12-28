@@ -6,18 +6,22 @@ import { calculateWorkoutCalories } from "../utils/pace.js";
 
 const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export async function getWorkoutPlans(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function getWorkoutPlans(
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const plans = await prisma.workoutPlan.findMany({
       include: {
         exercises: {
           orderBy: { orderIndex: "asc" },
           include: {
-            exercise: true
-          }
-        }
+            exercise: true,
+          },
+        },
       },
-      orderBy: { createdAt: "asc" }
+      orderBy: { createdAt: "asc" },
     });
 
     const parsedPlans = plans.map((plan) => ({
@@ -29,14 +33,14 @@ export async function getWorkoutPlans(_req: AuthenticatedRequest, res: Response,
           instructions: pe.exercise.instructions ? JSON.parse(pe.exercise.instructions) : [],
           tips: pe.exercise.tips ? JSON.parse(pe.exercise.tips) : [],
           mistakes: pe.exercise.mistakes ? JSON.parse(pe.exercise.mistakes) : [],
-          muscles: pe.exercise.muscles ? JSON.parse(pe.exercise.muscles) : []
-        }
-      }))
+          muscles: pe.exercise.muscles ? JSON.parse(pe.exercise.muscles) : [],
+        },
+      })),
     }));
 
     res.json({
       success: true,
-      data: parsedPlans
+      data: parsedPlans,
     });
   } catch (error) {
     next(error);
@@ -53,10 +57,10 @@ export async function getTodayPlan(_req: AuthenticatedRequest, res: Response, ne
         exercises: {
           orderBy: { orderIndex: "asc" },
           include: {
-            exercise: true
-          }
-        }
-      }
+            exercise: true,
+          },
+        },
+      },
     });
 
     if (!plan) {
@@ -73,38 +77,60 @@ export async function getTodayPlan(_req: AuthenticatedRequest, res: Response, ne
           instructions: pe.exercise.instructions ? JSON.parse(pe.exercise.instructions) : [],
           tips: pe.exercise.tips ? JSON.parse(pe.exercise.tips) : [],
           mistakes: pe.exercise.mistakes ? JSON.parse(pe.exercise.mistakes) : [],
-          muscles: pe.exercise.muscles ? JSON.parse(pe.exercise.muscles) : []
-        }
-      }))
+          muscles: pe.exercise.muscles ? JSON.parse(pe.exercise.muscles) : [],
+        },
+      })),
     };
 
     res.json({
       success: true,
-      data: parsed
+      data: parsed,
     });
   } catch (error) {
     next(error);
   }
 }
 
-export async function createWorkoutSession(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function createWorkoutSession(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const validated = createWorkoutSessionSchema.parse(req.body);
+    if (validated.clientId) {
+      const existing = await prisma.workoutSession.findUnique({
+        where: { userId_clientId: { userId: req.userId!, clientId: validated.clientId } },
+        include: { sets: true },
+      });
+      if (existing) {
+        res.json({ success: true, data: existing });
+        return;
+      }
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
-      include: { profile: true }
+      include: { profile: true },
     });
 
     const userWeight = user?.profile?.weight || 72;
-    const finalCalories = validated.caloriesBurned > 0
-      ? validated.caloriesBurned
-      : calculateWorkoutCalories(validated.durationSeconds, validated.sets.length, userWeight);
+    const finalCalories =
+      validated.caloriesBurned > 0
+        ? validated.caloriesBurned
+        : calculateWorkoutCalories(validated.durationSeconds, validated.sets.length, userWeight);
 
+    const linkedPlan = validated.workoutPlanId
+      ? await prisma.workoutPlan.findUnique({ where: { id: validated.workoutPlanId }, select: { id: true } })
+      : null;
     const session = await prisma.workoutSession.create({
       data: {
+        clientId: validated.clientId,
+        startedAt: validated.startedAt
+          ? new Date(validated.startedAt)
+          : new Date(Date.now() - validated.durationSeconds * 1000),
         userId: req.userId!,
-        workoutPlanId: validated.workoutPlanId || null,
+        workoutPlanId: linkedPlan?.id || null,
         title: validated.title,
         durationSeconds: validated.durationSeconds,
         caloriesBurned: finalCalories,
@@ -114,22 +140,20 @@ export async function createWorkoutSession(req: AuthenticatedRequest, res: Respo
         sets: {
           create: validated.sets.map((s) => ({
             exerciseId: s.exerciseId,
+            exercise: s.exercise,
+            effort: s.effort,
+            setType: s.setType,
+            repsInReserve: s.repsInReserve,
             setNumber: s.setNumber,
             weightKg: s.weightKg,
             reps: s.reps,
-            completed: s.completed
-          }))
-        }
+            completed: s.completed,
+          })),
+        },
       },
       include: {
-        sets: {
-          include: {
-            exercise: {
-              select: { name: true, category: true, muscleGroup: true }
-            }
-          }
-        }
-      }
+        sets: true,
+      },
     });
 
     // Check achievement for first workout
@@ -141,48 +165,50 @@ export async function createWorkoutSession(req: AuthenticatedRequest, res: Respo
           type: "FIRST_WORKOUT",
           title: "First Step Taken",
           description: "Logged your first gym workout session in FitTrack.",
-          icon: "dumbbell"
-        }
+          icon: "dumbbell",
+        },
       });
     }
 
     res.status(201).json({
       success: true,
       message: "Workout completed and saved successfully!",
-      data: session
+      data: session,
     });
   } catch (error) {
     next(error);
   }
 }
 
-export async function getWorkoutHistory(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function getWorkoutHistory(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const sessions = await prisma.workoutSession.findMany({
       where: { userId: req.userId },
       include: {
-        sets: {
-          include: {
-            exercise: {
-              select: { name: true, category: true }
-            }
-          }
-        }
+        sets: true,
       },
-      orderBy: { startedAt: "desc" }
+      orderBy: { startedAt: "desc" },
     });
 
     res.json({
       success: true,
       count: sessions.length,
-      data: sessions
+      data: sessions,
     });
   } catch (error) {
     next(error);
   }
 }
 
-export async function getWorkoutSessionById(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function getWorkoutSessionById(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const id = req.params.id as string;
 
@@ -192,11 +218,8 @@ export async function getWorkoutSessionById(req: AuthenticatedRequest, res: Resp
         workoutPlan: true,
         sets: {
           orderBy: { createdAt: "asc" },
-          include: {
-            exercise: true
-          }
-        }
-      }
+        },
+      },
     });
 
     if (!session) {
@@ -206,7 +229,7 @@ export async function getWorkoutSessionById(req: AuthenticatedRequest, res: Resp
 
     res.json({
       success: true,
-      data: session
+      data: session,
     });
   } catch (error) {
     next(error);

@@ -8,14 +8,16 @@ export interface HeatmapDay {
 
 interface CalendarHeatmapProps {
   days: HeatmapDay[];
+  runningOnly?: boolean;
   weeks?: number;
   streak?: number;
 }
 
 export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   days,
+  runningOnly = false,
   weeks = 12,
-  streak = 0
+  streak = 0,
 }) => {
   const dayMap = new Map<string, HeatmapDay>();
   for (const d of days) {
@@ -23,7 +25,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   }
 
   const totalCells = weeks * 7;
-  const today = new Date();
+  const [today] = React.useState(() => new Date());
   const cells: HeatmapDay[] = [];
 
   for (let i = totalCells - 1; i >= 0; i--) {
@@ -48,10 +50,13 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-semibold text-[var(--text-primary)]">Consistency</h3>
-          <p className="text-xs text-[var(--text-secondary)]">Last {weeks} weeks across gym and running</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Last {weeks} weeks {runningOnly ? "of running" : "across gym and running"}
+          </p>
         </div>
         <div className="text-xs font-medium tabular text-[var(--text-primary)] px-2.5 py-1 rounded-[8px] bg-[var(--bg-raised)] border border-[var(--border-default)]">
-          Streak: <span className="font-bold text-[var(--accent-text)]">{streak}d</span>
+          {runningOnly ? "Run days" : "Streak"}{" "}
+          <span className="font-bold text-[var(--accent-text)]">{streak}d</span>
         </div>
       </div>
 

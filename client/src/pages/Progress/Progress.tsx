@@ -1,3 +1,4 @@
+import { Monthly, MuscleMap, Photos } from "./Reports";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Download, Dumbbell, Footprints, Scale, Award } from "lucide-react";
 import {
@@ -10,7 +11,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip as RechartsTooltip,
-  ReferenceLine
+  ReferenceLine,
 } from "recharts";
 import { workoutService, runService, profileService } from "../../services/workoutService";
 import { WorkoutSession, Run } from "../../types";
@@ -25,7 +26,7 @@ import {
   convertDistance,
   convertWeight,
   epley1RM,
-  toKg
+  toKg,
 } from "../../utils/metrics";
 import { formatDuration } from "../../utils/formatters";
 import {
@@ -43,7 +44,7 @@ import {
   SkeletonCard,
   EmptyState,
   ErrorState,
-  Badge
+  Badge,
 } from "../../components/ui";
 
 type RangeKey = "7d" | "30d" | "90d" | "1y" | "all";
@@ -54,12 +55,12 @@ export const Progress: React.FC = () => {
   const { showToast } = useToast();
 
   const [range, setRange] = useState<RangeKey>("30d");
-  const [tab, setTab] = useState<"strength" | "running" | "body">("strength");
+  const [tab, setTab] = useState<"strength" | "running" | "body" | "report">("strength");
 
   const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [measurements, setMeasurements] = useState<BodyMeasurementEntry[]>([]);
-  const [selectedExerciseId, setSelectedExerciseId] = useState<string>("");
+  const [pickedId, setSelectedExerciseId] = useState<string>("");
 
   const [weightInput, setWeightInput] = useState("");
   const [bodyFatInput, setBodyFatInput] = useState("");
@@ -75,7 +76,7 @@ export const Progress: React.FC = () => {
       const [w, r] = await Promise.all([workoutService.getHistory(), runService.getRuns()]);
       const m = loadBodyMeasurements(isDemo, DEMO_BODY_MEASUREMENTS);
       setWorkouts(Array.isArray(w) ? w : []);
-      setRuns(Array.isArray(r) ? r : []);
+      setRuns(r.filter((x) => !x.simulated && !x.notes?.includes("(simulated)")));
       setMeasurements(m);
     } catch (err: any) {
       setError(err?.message || "Failed to load progress data.");
@@ -88,14 +89,14 @@ export const Progress: React.FC = () => {
     loadAll();
   }, [loadAll]);
 
+  const [now] = useState(Date.now);
   const cutoffMs = useMemo(() => {
-    const now = Date.now();
     if (range === "7d") return now - 7 * 86400000;
     if (range === "30d") return now - 30 * 86400000;
     if (range === "90d") return now - 90 * 86400000;
     if (range === "1y") return now - 365 * 86400000;
     return 0;
-  }, [range]);
+  }, [range, now]);
 
   const rangedWorkouts = useMemo(
     () => workouts.filter((w) => new Date(w.startedAt).getTime() >= cutoffMs),
@@ -123,21 +124,15 @@ export const Progress: React.FC = () => {
     return Array.from(map.entries()).map(([id, name]) => ({ value: id, label: name }));
   }, [workouts]);
 
-  useEffect(() => {
-    if (!selectedExerciseId && loggedExercises.length > 0) {
-      const bench = loggedExercises.find((e) => e.value === "bench-press");
-      setSelectedExerciseId(bench ? bench.value : loggedExercises[0].value);
-    }
-  }, [loggedExercises, selectedExerciseId]);
+  const selectedExerciseId =
+    pickedId || loggedExercises.find((e) => e.value === "bench-press")?.value || loggedExercises[0]?.value || "";
 
   // Estimated 1RM trend for selected exercise
   const e1rmSeries = useMemo(() => {
     if (!selectedExerciseId) return [];
     const byDate = new Map<string, number>();
     for (const w of rangedWorkouts) {
-      const matching = (w.sets || []).filter(
-        (s) => s.exerciseId === selectedExerciseId && s.completed !== false
-      );
+      const matching = (w.sets || []).filter((s) => s.exerciseId === selectedExerciseId && s.completed !== false);
       if (matching.length === 0) continue;
       const peak = Math.max(...matching.map((s) => epley1RM(s.weightKg, s.reps)));
       const d = w.startedAt.slice(0, 10);
@@ -161,7 +156,7 @@ export const Progress: React.FC = () => {
     }
     return Array.from(map.entries()).map(([muscle, kg]) => ({
       muscle,
-      volume: Math.round(convertWeight(kg, units))
+      volume: Math.round(convertWeight(kg, units)),
     }));
   }, [rangedWorkouts, units]);
 
@@ -186,7 +181,7 @@ export const Progress: React.FC = () => {
               date: w.startedAt.slice(0, 10),
               exercise: s.exercise?.name || s.exerciseId,
               set: `${convertWeight(s.weightKg, units)} ${weightUnit} × ${s.reps}`,
-              e1rm: convertWeight(est, units)
+              e1rm: convertWeight(est, units),
             });
           }
         }
@@ -206,7 +201,7 @@ export const Progress: React.FC = () => {
       return {
         date: r.startedAt.slice(5, 10),
         distance: convertDistance(r.distanceKm, units),
-        paceMin: Number(minPerUnit.toFixed(2))
+        paceMin: Number(minPerUnit.toFixed(2)),
       };
     });
 
@@ -221,7 +216,7 @@ export const Progress: React.FC = () => {
     }
     const weeklyDistance = Array.from(weekMap.entries()).map(([week, distance]) => ({
       week,
-      distance: Number(distance.toFixed(2))
+      distance: Number(distance.toFixed(2)),
     }));
 
     return { paceSeries, weeklyDistance, bests: computeBestRunDistances(rangedRuns) };
@@ -236,7 +231,8 @@ export const Progress: React.FC = () => {
       const diff = Math.round((last - first) * 10) / 10;
       const exName = loggedExercises.find((e) => e.value === selectedExerciseId)?.label || "Selected lift";
       if (diff > 0) notes.push(`${exName} estimated 1RM is up ${diff} ${weightUnit} over this range.`);
-      else if (diff < 0) notes.push(`${exName} estimated 1RM is down ${Math.abs(diff)} ${weightUnit} over this range.`);
+      else if (diff < 0)
+        notes.push(`${exName} estimated 1RM is down ${Math.abs(diff)} ${weightUnit} over this range.`);
     }
     if (rangedRuns.length > 0) {
       const totalKm = rangedRuns.reduce((s, r) => s + r.distanceKm, 0);
@@ -262,7 +258,17 @@ export const Progress: React.FC = () => {
       }
     }
     return notes;
-  }, [e1rmSeries, loggedExercises, selectedExerciseId, rangedRuns, rangedWorkouts, rangedMeasurements, units, weightUnit, distUnit]);
+  }, [
+    e1rmSeries,
+    loggedExercises,
+    selectedExerciseId,
+    rangedRuns,
+    rangedWorkouts,
+    rangedMeasurements,
+    units,
+    weightUnit,
+    distUnit,
+  ]);
 
   const handleAddMeasurement = (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,7 +282,7 @@ export const Progress: React.FC = () => {
       date: new Date().toISOString().slice(0, 10),
       weightKg: toKg(wVal, units),
       bodyFatPct: bodyFatInput ? parseFloat(bodyFatInput) : undefined,
-      waistCm: waistInput ? parseFloat(waistInput) : undefined
+      waistCm: waistInput ? parseFloat(waistInput) : undefined,
     };
     const next = saveBodyMeasurement(isDemo, entry, DEMO_BODY_MEASUREMENTS);
     setMeasurements(next);
@@ -320,14 +326,19 @@ export const Progress: React.FC = () => {
               { value: "30d", label: "30d" },
               { value: "90d", label: "90d" },
               { value: "1y", label: "1y" },
-              { value: "all", label: "All" }
+              { value: "all", label: "All" },
             ]}
           />
           <Button
             variant="secondary"
             size="sm"
             onClick={async () => {
-              await profileService.exportData("csv");
+              try {
+                await profileService.exportData("csv");
+              } catch {
+                showToast("Export unavailable. Check your connection.", "error");
+                return;
+              }
               showToast("Exported workouts and runs as CSV.", "success");
             }}
             leftIcon={<Download size={14} strokeWidth={1.5} />}
@@ -359,11 +370,14 @@ export const Progress: React.FC = () => {
         items={[
           { id: "strength", label: "Strength" },
           { id: "running", label: "Running" },
-          { id: "body", label: "Body" }
+          { id: "body", label: "Body" },
+          { id: "report", label: "Monthly report" },
         ]}
       />
 
-      {/* STRENGTH TAB */}
+      {tab === "report" && <Monthly workouts={workouts} runs={runs} />}
+      {tab === "body" && <Photos />}
+      {tab === "strength" && <MuscleMap workouts={rangedWorkouts} />}
       {tab === "strength" && (
         <div className="space-y-6">
           {rangedWorkouts.length === 0 ? (
@@ -421,7 +435,12 @@ export const Progress: React.FC = () => {
                         <XAxis dataKey="muscle" {...chartAxisProps} />
                         <YAxis {...chartAxisProps} />
                         <RechartsTooltip contentStyle={chartTooltipStyle} />
-                        <Bar dataKey="volume" name={`Volume (${weightUnit})`} fill="var(--gym)" radius={[4, 4, 0, 0]} />
+                        <Bar
+                          dataKey="volume"
+                          name={`Volume (${weightUnit})`}
+                          fill="var(--gym)"
+                          radius={[4, 4, 0, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -448,8 +467,12 @@ export const Progress: React.FC = () => {
                         key: "e1rm",
                         header: `Est. 1RM (${weightUnit})`,
                         align: "right",
-                        render: (r) => <Badge variant="accent">{r.e1rm} {weightUnit}</Badge>
-                      }
+                        render: (r) => (
+                          <Badge variant="accent">
+                            {r.e1rm} {weightUnit}
+                          </Badge>
+                        ),
+                      },
                     ]}
                   />
                 )}
@@ -479,6 +502,16 @@ export const Progress: React.FC = () => {
                   domain="run"
                 />
                 <StatTile
+                  label="Fastest 3 km"
+                  value={runCharts.bests.fastest3kSec ? formatDuration(runCharts.bests.fastest3kSec) : "—"}
+                  domain="run"
+                />
+                <StatTile
+                  label="Half marathon"
+                  value={runCharts.bests.halfSec ? formatDuration(runCharts.bests.halfSec) : "—"}
+                  domain="run"
+                />
+                <StatTile
                   label="Fastest 5 km"
                   value={runCharts.bests.fastest5kSec ? formatDuration(runCharts.bests.fastest5kSec) : "—"}
                   domain="run"
@@ -505,7 +538,12 @@ export const Progress: React.FC = () => {
                         <XAxis dataKey="week" {...chartAxisProps} />
                         <YAxis {...chartAxisProps} />
                         <RechartsTooltip contentStyle={chartTooltipStyle} />
-                        <Bar dataKey="distance" name={`Distance (${distUnit})`} fill="var(--run)" radius={[4, 4, 0, 0]} />
+                        <Bar
+                          dataKey="distance"
+                          name={`Distance (${distUnit})`}
+                          fill="var(--run)"
+                          radius={[4, 4, 0, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -556,7 +594,7 @@ export const Progress: React.FC = () => {
                     <LineChart
                       data={rangedMeasurements.map((m) => ({
                         date: m.date.slice(5),
-                        weight: convertWeight(m.weightKg, units)
+                        weight: convertWeight(m.weightKg, units),
                       }))}
                     >
                       <CartesianGrid {...chartGridProps} />

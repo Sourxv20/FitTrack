@@ -67,7 +67,7 @@ export const Profile: React.FC = () => {
         weight: toKg(parseFloat(weightDisplay) || 74, units),
         fitnessGoal,
         runningGoal,
-        bio
+        bio,
       });
       updateUser(updated);
       showToast("Profile updated.", "success");
@@ -128,7 +128,12 @@ export const Profile: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value)} required />
-          <Input label="Height (cm)" type="number" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} />
+          <Input
+            label="Height (cm)"
+            type="number"
+            value={heightCm}
+            onChange={(e) => setHeightCm(e.target.value)}
+          />
           <Input
             label={`Weight (${weightUnit})`}
             type="number"
@@ -144,12 +149,17 @@ export const Profile: React.FC = () => {
               { value: "Build muscle", label: "Build muscle" },
               { value: "Improve strength", label: "Improve strength" },
               { value: "General fitness", label: "General fitness" },
-              { value: "Fat loss", label: "Fat loss" }
+              { value: "Fat loss", label: "Fat loss" },
             ]}
           />
           <Input label="Running Goal" value={runningGoal} onChange={(e) => setRunningGoal(e.target.value)} />
         </div>
-        <Input label="Bio" value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Training focus or split..." />
+        <Input
+          label="Bio"
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          placeholder="Training focus or split..."
+        />
 
         <div className="flex justify-end pt-2">
           <Button type="submit" variant="primary" loading={saving}>
@@ -170,7 +180,12 @@ export const Profile: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => profileService.exportData("csv").then(() => showToast("Downloaded CSV.", "success"))}
+            onClick={() =>
+              profileService
+                .exportData("csv")
+                .then(() => showToast("Downloaded CSV.", "success"))
+                .catch(() => showToast("Export unavailable. Check your connection.", "error"))
+            }
             leftIcon={<Download size={14} strokeWidth={1.5} />}
           >
             Export CSV
@@ -178,7 +193,12 @@ export const Profile: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => profileService.exportData("json").then(() => showToast("Downloaded JSON.", "success"))}
+            onClick={() =>
+              profileService
+                .exportData("json")
+                .then(() => showToast("Downloaded JSON.", "success"))
+                .catch(() => showToast("Export unavailable. Check your connection.", "error"))
+            }
             leftIcon={<Download size={14} strokeWidth={1.5} />}
           >
             Export JSON
@@ -186,7 +206,12 @@ export const Profile: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => profileService.exportData("gpx").then(() => showToast("Downloaded GPX.", "success"))}
+            onClick={() =>
+              profileService
+                .exportData("gpx")
+                .then(() => showToast("Downloaded GPX.", "success"))
+                .catch(() => showToast("Export unavailable. Check your connection.", "error"))
+            }
             leftIcon={<Download size={14} strokeWidth={1.5} />}
           >
             Export GPX Runs
@@ -237,7 +262,9 @@ export const Profile: React.FC = () => {
             onChange={(e) => setDeleteConfirmText(e.target.value)}
           />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+              Cancel
+            </Button>
             <Button
               variant="destructive"
               loading={deleting}

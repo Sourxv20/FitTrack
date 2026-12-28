@@ -20,3 +20,9 @@ Thumbs.db
 
 *.sqlite
 *.sqlite3
+
+/server/pgdata/
+/.pg-test*/
+/test-results/
+/client/test-results/
+/client/playwright-report/

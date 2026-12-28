@@ -25,9 +25,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const applyTheme = () => {
       const root = document.documentElement;
       const effectiveDark =
-        theme === "system"
-          ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          : theme === "dark";
+        theme === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
 
       setIsDark(effectiveDark);
       root.classList.toggle("dark", effectiveDark);
@@ -48,16 +46,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [theme]);
 
-  const setTheme = (newTheme: Theme) => {
+  const setTheme = React.useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
     localStorage.setItem("fittrack_theme", newTheme);
-  };
+  }, []);
 
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, isDark }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, setTheme, isDark }}>{children}</ThemeContext.Provider>;
 };
 
 export const useTheme = () => {

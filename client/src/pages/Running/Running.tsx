@@ -8,17 +8,11 @@ import {
   Footprints,
   Trash2,
   MapPin,
-  ShieldAlert
+  ShieldAlert,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip
-} from "recharts";
+import { useDraft } from "../../utils/useDraft";
+import { RunSettings, RunLive, RunRecap, defaults } from "./RunTools";
+import { bestSegments } from "../../utils/metrics";
 import { runService } from "../../services/workoutService";
 import { Run, RoutePoint } from "../../types";
 import { formatDuration } from "../../utils/formatters";
@@ -28,19 +22,30 @@ import {
   filterAndMeasureRoute,
   formatPaceFromSec,
   haversineMeters,
-  paceSecPerKm
+  paceSecPerKm,
 } from "../../utils/metrics";
 import {
   ActiveRunDraft,
   clearActiveRunDraft,
   loadActiveRunDraft,
-  saveActiveRunDraft
+  saveActiveRunDraft,
 } from "../../services/localStore";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { useUnits } from "../../context/UnitsContext";
-import { RouteMap } from "../../components/RouteMap";
-import { YoYoTest } from "./YoYoTest";
+const LazyMap = React.lazy(() =>
+  import("../../components/RouteMap")
+    .then((m) => ({ default: m.RouteMap }))
+    .catch(() => ({ default: () => <div className="ft-panel">Map offline. Tracking continues.</div> }))
+);
+const RouteMap = (props: React.ComponentProps<typeof LazyMap>) => (
+  <React.Suspense fallback={<div className="h-52 ft-panel">Loading map…</div>}>
+    <LazyMap {...props} />
+  </React.Suspense>
+);
+const FieldTests = React.lazy(() => import("./FieldTests"));
+const YoYoTest = React.lazy(() => import("./YoYoTest").then((m) => ({ default: m.YoYoTest })));
+const PaceChart = React.lazy(() => import("./PaceChart"));
 import {
   Button,
   Badge,
@@ -52,13 +57,9 @@ import {
   Sheet,
   ProgressRing,
   DataTable,
-  ChartWrapper,
-  chartAxisProps,
-  chartGridProps,
-  chartTooltipStyle,
   SkeletonCard,
   EmptyState,
-  ErrorState
+  ErrorState,
 } from "../../components/ui";
 
 type GpsSignalState = "searching" | "ready" | "weak" | "denied";
@@ -69,11 +70,15 @@ export const Running: React.FC = () => {
   const { units, distUnit, goals } = useUnits();
   const { showToast } = useToast();
 
-  const [activityTab, setActivityTab] = useState<"gps" | "yoyo">("gps");
+  const [activityTab, setActivityTab] = useState<"gps" | "yoyo" | "field">("gps");
 
   // Pre-run config
   const [runType, setRunType] = useState<RunType>("tempo");
   const [goalDistInput, setGoalDistInput] = useState<string>("5");
+  const [options, setOptions] = useState(defaults);
+  const autoStopped = useRef(false);
+  const segment = useRef(0),
+    index = useRef(0);
   const [autoPause, setAutoPause] = useState<boolean>(true);
   const [showLiveMap, setShowLiveMap] = useState<boolean>(true);
 
@@ -87,7 +92,9 @@ export const Running: React.FC = () => {
   const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
 
   // GPS Signal & Wake Lock
-  const [gpsSignal, setGpsSignal] = useState<GpsSignalState>("searching");
+  const [gpsSignal, setGpsSignal] = useState<GpsSignalState>(() =>
+    navigator.geolocation ? "searching" : "denied"
+  );
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: 28.6129, lng: 77.2295 });
   const [wakeLockNotice, setWakeLockNotice] = useState<string>(
@@ -109,7 +116,7 @@ export const Running: React.FC = () => {
 
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const lastAcceptedPosRef = useRef<RoutePoint | null>(null);
-  const lastMovementTimeRef = useRef<number>(Date.now());
+  const lastMovementTimeRef = useRef<number>(0);
   const simStepRef = useRef<number>(0);
 
   const loadRunsAndDraft = useCallback(async () => {
@@ -201,10 +208,7 @@ export const Running: React.FC = () => {
   // Real GPS watchPosition when running (non-simulated)
   useEffect(() => {
     if (!isRunning || isPaused || isSimulating) return;
-    if (!navigator.geolocation) {
-      setGpsSignal("denied");
-      return;
-    }
+    if (!navigator.geolocation) return;
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
@@ -222,7 +226,9 @@ export const Running: React.FC = () => {
           accuracy,
           speed,
           timestamp: pos.timestamp,
-          pointIndex: routePoints.length
+          altitude: pos.coords.altitude,
+          segment: segment.current,
+          pointIndex: index.current++,
         };
 
         const prev = lastAcceptedPosRef.current;
@@ -244,11 +250,23 @@ export const Running: React.FC = () => {
         // Auto-pause check
         if (autoPause && speedMps < 0.4 && segMeters < 2) {
           if (Date.now() - lastMovementTimeRef.current > 8000) {
+            if (!autoStopped.current) {
+              autoStopped.current = true;
+              segment.current++;
+            }
             setIsAutoPaused(true);
           }
           return;
         }
 
+        if (segMeters >= 2 && autoStopped.current) {
+          autoStopped.current = false;
+          lastAcceptedPosRef.current = candidate;
+          setRoutePoints((p) => [...p, candidate]);
+          setIsAutoPaused(false);
+          lastMovementTimeRef.current = Date.now();
+          return;
+        }
         if (segMeters >= 2) {
           setIsAutoPaused(false);
           lastMovementTimeRef.current = Date.now();
@@ -264,7 +282,7 @@ export const Running: React.FC = () => {
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [isRunning, isPaused, isSimulating, autoPause, routePoints.length]);
+  }, [isRunning, isPaused, isSimulating, autoPause]);
 
   // Indoor Simulation Loop (desktop testing)
   useEffect(() => {
@@ -272,7 +290,7 @@ export const Running: React.FC = () => {
     const t = setInterval(() => {
       simStepRef.current += 1;
       const step = simStepRef.current;
-      const angle = step * 0.09;
+      const angle = step * 0.012;
       const nextLat = 28.6129 + Math.sin(angle) * 0.0022;
       const nextLng = 77.2295 + Math.cos(angle) * 0.0029;
       const pt: RoutePoint = {
@@ -281,42 +299,41 @@ export const Running: React.FC = () => {
         accuracy: 5,
         speed: 3.4,
         timestamp: Date.now(),
-        pointIndex: step
+        pointIndex: index.current++,
+        segment: segment.current,
       };
       setCoords({ lat: pt.latitude, lng: pt.longitude });
       setGpsAccuracy(5);
       setGpsSignal("ready");
-      setRoutePoints((prev) => {
-        const last = prev[prev.length - 1];
-        if (last) {
-          const d = haversineMeters(last.latitude, last.longitude, pt.latitude, pt.longitude);
-          setDistanceMeters((m) => Math.round((m + d) * 10) / 10);
-        }
-        return [...prev, pt];
-      });
+      const last = lastAcceptedPosRef.current;
+      if (last)
+        setDistanceMeters((m) => m + haversineMeters(last.latitude, last.longitude, pt.latitude, pt.longitude));
+      lastAcceptedPosRef.current = pt;
+      setRoutePoints((prev) => [...prev, pt]);
     }, 1000);
     return () => clearInterval(t);
   }, [isRunning, isPaused, isSimulating]);
 
-  // Autosave in-progress run to IndexedDB every 3s
-  useEffect(() => {
-    if (!isRunning) return;
-    const t = setTimeout(() => {
-      saveActiveRunDraft({
-        runType,
-        goalKm: parseFloat(goalDistInput) || null,
-        startedAt: Date.now() - elapsedSeconds * 1000,
-        elapsedSeconds,
-        distanceKm: Math.round((distanceMeters / 1000) * 100) / 100,
-        routePoints,
-        isSimulating,
-        updatedAt: Date.now()
-      });
-    }, 2500);
-    return () => clearTimeout(t);
-  }, [isRunning, elapsedSeconds, distanceMeters, routePoints, runType, goalDistInput, isSimulating]);
-
+  useDraft<ActiveRunDraft>(
+    isRunning && !saving && !options.privateRoute,
+    {
+      options,
+      runType,
+      goalKm: (parseFloat(goalDistInput) || 0) * (units === "imperial" ? 1.609344 : 1),
+      elapsedSeconds,
+      distanceKm: distanceMeters / 1000,
+      routePoints,
+      isSimulating,
+    },
+    saveActiveRunDraft
+  );
   const startRun = (simulate: boolean) => {
+    if (draftRun && !confirm("Replace your existing run draft?")) return;
+    if (draftRun) {
+      void clearActiveRunDraft();
+      setDraftRun(null);
+    }
+    autoStopped.current = false;
     setIsSimulating(simulate);
     setIsRunning(true);
     setIsPaused(false);
@@ -326,12 +343,20 @@ export const Running: React.FC = () => {
     setRoutePoints([]);
     lastAcceptedPosRef.current = null;
     simStepRef.current = 0;
+    index.current = 0;
+    segment.current = 0;
     if (!simulate) locateUser();
   };
 
   const resumeDraftRun = () => {
     if (!draftRun) return;
     setRunType(draftRun.runType);
+    setOptions(draftRun.options ?? defaults);
+    setGoalDistInput(String(convertDistance(draftRun.goalKm || 0, units)));
+    lastAcceptedPosRef.current = null;
+    index.current = draftRun.routePoints.length;
+    segment.current = (draftRun.routePoints.at(-1)?.segment || 0) + 1;
+    simStepRef.current = index.current;
     setElapsedSeconds(draftRun.elapsedSeconds);
     setDistanceMeters(draftRun.distanceKm * 1000);
     setRoutePoints(draftRun.routePoints || []);
@@ -346,7 +371,8 @@ export const Running: React.FC = () => {
     try {
       const measured = filterAndMeasureRoute(routePoints);
       const finalMeters = measured.distanceMeters > 0 ? measured.distanceMeters : distanceMeters;
-      const finalKm = Math.round((finalMeters / 1000) * 100) / 100;
+      if (finalMeters < 1) throw new Error("Record some distance before saving.");
+      const finalKm = finalMeters / 1000;
       const paceSec = paceSecPerKm(finalMeters, elapsedSeconds);
       const paceText = formatPaceFromSec(paceSec, units);
       const weight = user?.profile?.weight || 74;
@@ -358,7 +384,11 @@ export const Running: React.FC = () => {
         avgPace: paceText,
         caloriesBurned: calories,
         notes: `${runType.toUpperCase()} run${isSimulating ? " (simulated)" : ""}`,
-        routePoints: measured.acceptedPoints.length > 0 ? measured.acceptedPoints : routePoints
+        routePoints: options.privateRoute ? [] : measured.acceptedPoints,
+        shoe: options.shoe,
+        routeName: options.routeName,
+        simulated: isSimulating,
+        bests: options.privateRoute || isSimulating ? {} : bestSegments(measured.acceptedPoints),
       });
 
       await clearActiveRunDraft();
@@ -367,7 +397,7 @@ export const Running: React.FC = () => {
       setIsSimulating(false);
       setPostRunSummary(res.data);
       await loadRunsAndDraft();
-      showToast("Run saved.", "success");
+      showToast(res.message, "success");
     } catch (err: any) {
       showToast(err?.message || "Failed to save run.", "error");
     } finally {
@@ -380,12 +410,13 @@ export const Running: React.FC = () => {
   const currentPaceDisplay = formatPaceFromSec(currentPaceSec, units);
 
   // Weekly distance progress
+  const [weekAnchor] = useState(Date.now);
   const weeklyDistKm = useMemo(() => {
-    const weekAgo = Date.now() - 7 * 86400000;
+    const weekAgo = weekAnchor - 7 * 86400000;
     return savedRuns
-      .filter((r) => new Date(r.startedAt).getTime() >= weekAgo)
+      .filter((r) => !r.simulated && new Date(r.startedAt).getTime() >= weekAgo)
       .reduce((s, r) => s + r.distanceKm, 0);
-  }, [savedRuns]);
+  }, [savedRuns, weekAnchor]);
 
   const filteredRuns = useMemo(() => {
     const list = savedRuns.filter((r) => {
@@ -407,21 +438,24 @@ export const Running: React.FC = () => {
     const splits = computeRunSplits(run.routePoints || [], run.durationSeconds, run.distanceKm, units);
     const chartData = splits.map((s) => ({
       split: `${s.splitNumber}`,
-      paceMin: Number((s.paceSecPerKm / 60).toFixed(2))
+      paceMin: Number((s.paceSecPerKm / 60).toFixed(2)),
     }));
 
     return (
       <div className="space-y-5">
-        <RouteMap
-          center={{
-            lat: run.routePoints?.[0]?.latitude || 28.6129,
-            lng: run.routePoints?.[0]?.longitude || 77.2295
-          }}
-          points={run.routePoints || []}
-          heightClass="h-56"
-          interactive={false}
-          fitBoundsToRoute
-        />
+        <RunRecap run={run} runs={savedRuns} />
+        {!!run.routePoints?.length && (
+          <RouteMap
+            center={{
+              lat: run.routePoints?.[0]?.latitude || 28.6129,
+              lng: run.routePoints?.[0]?.longitude || 77.2295,
+            }}
+            points={run.routePoints || []}
+            heightClass="h-56"
+            interactive={false}
+            fitBoundsToRoute
+          />
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
@@ -439,33 +473,15 @@ export const Running: React.FC = () => {
           <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
             <div className="text-xs text-[var(--text-secondary)]">Avg Pace</div>
             <div className="text-2xl font-bold font-metric tabular mt-0.5">
-              {run.avgPace}
+              {formatPaceFromSec(run.durationSeconds / run.distanceKm, units)}
             </div>
           </div>
         </div>
 
         {chartData.length >= 2 && (
-          <ChartWrapper title="Pace Curve" subtitle={`Minutes per ${distUnit}`}>
-            <div className="h-44 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <CartesianGrid {...chartGridProps} />
-                  <XAxis dataKey="split" {...chartAxisProps} />
-                  <YAxis {...chartAxisProps} reversed />
-                  <RechartsTooltip contentStyle={chartTooltipStyle} />
-                  <Area
-                    type="monotone"
-                    dataKey="paceMin"
-                    name={`min/${distUnit}`}
-                    stroke="var(--run)"
-                    fill="var(--run)"
-                    fillOpacity={0.18}
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartWrapper>
+          <React.Suspense fallback={null}>
+            <PaceChart chartData={chartData} distUnit={distUnit} />
+          </React.Suspense>
         )}
 
         {splits.length > 0 && (
@@ -477,7 +493,12 @@ export const Running: React.FC = () => {
               { key: "split", header: "Split", render: (s) => `#${s.splitNumber}` },
               { key: "dist", header: "Segment", render: (s) => s.distanceLabel },
               { key: "pace", header: "Pace", render: (s) => s.paceFormatted },
-              { key: "elapsed", header: "Elapsed", align: "right", render: (s) => formatDuration(s.elapsedSeconds) }
+              {
+                key: "elapsed",
+                header: "Elapsed",
+                align: "right",
+                render: (s) => formatDuration(s.elapsedSeconds),
+              },
             ]}
           />
         )}
@@ -491,26 +512,35 @@ export const Running: React.FC = () => {
         <div>
           <p className="text-xs font-medium text-[var(--run-text)] uppercase tracking-wider">Running</p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
-            {activityTab === "gps" ? "Run Tracker & Splits" : "Yo-Yo IR1 Endurance Test"}
+            {activityTab === "gps"
+              ? "Run Tracker & Splits"
+              : activityTab === "field"
+                ? "Athletic performance"
+                : "Yo-Yo IR1 Endurance Test"}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {activityTab === "gps"
               ? "GPS route recording with accuracy filtering, Haversine distance, and kilometre splits."
-              : "Standardized 20m intermittent shuttle recovery protocol with audio cues."}
+              : "Measure individual or team performance with timed audio cues."}
           </p>
         </div>
 
         <Tabs
           activeId={activityTab}
-          onChange={setActivityTab}
+          onChange={(tab) => {
+            if (!isRunning) setActivityTab(tab);
+          }}
           items={[
             { id: "gps", label: "GPS Run" },
-            { id: "yoyo", label: "Yo-Yo IR1" }
+            { id: "yoyo", label: "Yo-Yo IR1" },
+            { id: "field", label: "Field tests" },
           ]}
         />
       </div>
 
-      {activityTab === "yoyo" ? (
+      {activityTab === "field" ? (
+        <FieldTests />
+      ) : activityTab === "yoyo" ? (
         <YoYoTest />
       ) : (
         <div className="space-y-6">
@@ -520,9 +550,7 @@ export const Running: React.FC = () => {
               <ShieldAlert size={15} strokeWidth={1.5} className="text-[var(--run-text)] shrink-0" />
               <span>{wakeLockNotice}</span>
             </span>
-            <span className="text-[var(--text-tertiary)]">
-              For long runs with locked screen, use the FitTrack mobile app.
-            </span>
+            <span className="text-[var(--text-tertiary)]">Keep this tab open while recording.</span>
           </div>
 
           {/* Crash-safe Draft Resume Banner */}
@@ -533,7 +561,8 @@ export const Running: React.FC = () => {
                 <div>
                   <p className="text-sm font-semibold">Interrupted run autosaved</p>
                   <p className="text-xs text-[var(--text-secondary)] tabular">
-                    {convertDistance(draftRun.distanceKm, units).toFixed(2)} {distUnit} · {formatDuration(draftRun.elapsedSeconds)}
+                    {convertDistance(draftRun.distanceKm, units).toFixed(2)} {distUnit} ·{" "}
+                    {formatDuration(draftRun.elapsedSeconds)}
                   </p>
                 </div>
               </div>
@@ -566,19 +595,21 @@ export const Running: React.FC = () => {
                       gpsSignal === "ready"
                         ? "success"
                         : gpsSignal === "weak"
-                        ? "warning"
-                        : gpsSignal === "denied"
-                        ? "error"
-                        : "default"
+                          ? "warning"
+                          : gpsSignal === "denied"
+                            ? "error"
+                            : "default"
                     }
                   >
-                    {gpsSignal === "ready"
-                      ? `GPS Ready (±${Math.round(gpsAccuracy || 5)}m)`
-                      : gpsSignal === "weak"
-                      ? "GPS Weak Signal"
-                      : gpsSignal === "denied"
-                      ? "GPS Permission Denied"
-                      : "GPS Idle — Tap Locate"}
+                    {isSimulating
+                      ? "Simulation"
+                      : gpsSignal === "ready"
+                        ? `GPS Ready (±${Math.round(gpsAccuracy || 5)}m)`
+                        : gpsSignal === "weak"
+                          ? "GPS Weak Signal"
+                          : gpsSignal === "denied"
+                            ? "GPS Permission Denied"
+                            : "GPS Idle — Tap Locate"}
                   </Badge>
                   {isAutoPaused && <Badge variant="warning">Auto-Paused</Badge>}
                 </div>
@@ -592,11 +623,7 @@ export const Running: React.FC = () => {
                   >
                     Locate Me
                   </Button>
-                  <Toggle
-                    checked={showLiveMap}
-                    onChange={setShowLiveMap}
-                    label="Map"
-                  />
+                  <Toggle checked={showLiveMap} onChange={setShowLiveMap} label="Map" />
                 </div>
               </div>
 
@@ -625,7 +652,18 @@ export const Running: React.FC = () => {
                 </div>
               </div>
 
-              {/* Pre-run Picker OR Live Controls */}
+              <span className="sr-only">Run controls</span>
+              {isRunning && (
+                <RunLive
+                  options={options}
+                  intervals={runType === "intervals"}
+                  elapsed={elapsedSeconds}
+                  points={routePoints}
+                  meters={distanceMeters}
+                  goal={Number(goalDistInput) * 1000 * (units === "imperial" ? 1.609344 : 1)}
+                  paused={isAutoPaused || isPaused}
+                />
+              )}
               {!isRunning ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
@@ -641,7 +679,7 @@ export const Running: React.FC = () => {
                           { value: "easy", label: "Easy" },
                           { value: "tempo", label: "Tempo" },
                           { value: "intervals", label: "Intervals" },
-                          { value: "long", label: "Long" }
+                          { value: "long", label: "Long" },
                         ]}
                       />
                     </div>
@@ -655,6 +693,12 @@ export const Running: React.FC = () => {
                     />
                   </div>
 
+                  <RunSettings
+                    options={options}
+                    setOptions={setOptions}
+                    runs={savedRuns}
+                    intervals={runType === "intervals"}
+                  />
                   <Toggle
                     checked={autoPause}
                     onChange={setAutoPause}
@@ -687,10 +731,15 @@ export const Running: React.FC = () => {
                     variant="secondary"
                     size="lg"
                     onClick={() => {
+                      lastAcceptedPosRef.current = null;
+                      autoStopped.current = false;
+                      segment.current++;
                       setIsPaused((p) => !p);
                       setIsAutoPaused(false);
                     }}
-                    leftIcon={isPaused ? <Play size={16} strokeWidth={1.5} /> : <Pause size={16} strokeWidth={1.5} />}
+                    leftIcon={
+                      isPaused ? <Play size={16} strokeWidth={1.5} /> : <Pause size={16} strokeWidth={1.5} />
+                    }
                   >
                     {isPaused ? "Resume" : "Pause"}
                   </Button>
@@ -703,12 +752,33 @@ export const Running: React.FC = () => {
                   >
                     Finish & Save Run
                   </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={saving}
+                    onClick={async () => {
+                      if (!confirm("Discard this run?")) return;
+                      setIsRunning(false);
+                      setIsSimulating(false);
+                      setIsAutoPaused(false);
+                      setElapsedSeconds(0);
+                      setDistanceMeters(0);
+                      setRoutePoints([]);
+                      setDraftRun(null);
+                      await clearActiveRunDraft();
+                    }}
+                  >
+                    Discard run
+                  </Button>
                 </div>
               )}
 
-              {showLiveMap && (
-                <RouteMap center={coords} points={routePoints} heightClass="h-64 sm:h-80" />
-              )}
+              {showLiveMap &&
+                !options.privateRoute &&
+                (isRunning || gpsSignal === "ready" ? (
+                  <RouteMap center={coords} points={routePoints} heightClass="h-64 sm:h-80" />
+                ) : (
+                  <div className="ft-panel text-sm">Start a run or locate yourself to load the map.</div>
+                ))}
             </section>
 
             {/* Right Sidebar Card: Weekly Distance Ring */}
@@ -742,7 +812,7 @@ export const Running: React.FC = () => {
                     { value: "easy", label: "Easy" },
                     { value: "tempo", label: "Tempo" },
                     { value: "intervals", label: "Intervals" },
-                    { value: "long", label: "Long" }
+                    { value: "long", label: "Long" },
                   ]}
                 />
                 <Select
@@ -752,7 +822,7 @@ export const Running: React.FC = () => {
                   options={[
                     { value: "recent", label: "Newest first" },
                     { value: "distance", label: "Longest distance" },
-                    { value: "pace", label: "Fastest pace" }
+                    { value: "pace", label: "Fastest pace" },
                   ]}
                 />
               </div>
@@ -780,8 +850,11 @@ export const Running: React.FC = () => {
                     <button
                       type="button"
                       onClick={async () => {
-                        const full = await runService.getRunById(run.id);
-                        setSelectedRunDetail(full);
+                        try {
+                          setSelectedRunDetail(await runService.getRunById(run.id));
+                        } catch {
+                          showToast("Could not open run.", "error");
+                        }
                       }}
                       className="flex-1 text-left min-w-0 cursor-pointer"
                     >
@@ -793,19 +866,28 @@ export const Running: React.FC = () => {
                         <span className="text-xs font-medium text-[var(--text-secondary)]">
                           {new Date(run.startedAt).toLocaleDateString("en-US", {
                             month: "short",
-                            day: "numeric"
+                            day: "numeric",
                           })}
                         </span>
                       </div>
                       <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                        {formatDuration(run.durationSeconds)} · {run.avgPace} · {run.notes || "Outdoor run"}
+                        {formatDuration(run.durationSeconds)} ·{" "}
+                        {formatPaceFromSec(run.durationSeconds / run.distanceKm, units)} ·{" "}
+                        {run.pending ? "Sync pending" : run.routeName || run.notes || "Outdoor run"}
                       </p>
                     </button>
                     <button
                       type="button"
+                      disabled={run.pending}
                       aria-label="Delete run"
                       onClick={async () => {
-                        await runService.deleteRun(run.id);
+                        if (!confirm("Delete this run permanently?")) return;
+                        try {
+                          await runService.deleteRun(run.id);
+                        } catch {
+                          showToast("Unable to delete run.", "error");
+                          return;
+                        }
                         await loadRunsAndDraft();
                         showToast("Run deleted.", "info");
                       }}
@@ -843,7 +925,7 @@ export const Running: React.FC = () => {
                 weekday: "short",
                 month: "short",
                 day: "numeric",
-                year: "numeric"
+                year: "numeric",
               })
             : ""
         }

@@ -8,17 +8,12 @@ import {
   Volume2,
   VolumeX,
   AlertTriangle,
-  ShieldCheck,
   CheckCircle2,
   Flame,
-  Clock,
-  Gauge,
   Trophy,
   History,
   ArrowRight,
-  Sparkles,
   Zap,
-  Info
 } from "lucide-react";
 import { yoyoService } from "../../services/workoutService";
 import { YoYoTest as YoYoTestType } from "../../types";
@@ -27,8 +22,6 @@ import {
   calculateYoYoDistance,
   formatYoYoDistance,
   estimateYoYoCalories,
-  TOTAL_YOYO_SHUTTLES,
-  MAX_YOYO_DISTANCE
 } from "../../utils/yoyoIR1Config";
 import { yoyoAudio } from "../../utils/yoyoAudio";
 import { useToast } from "../../context/ToastContext";
@@ -40,6 +33,7 @@ type TestState = "READY" | "COUNTDOWN" | "RUNNING" | "RECOVERY" | "PAUSED" | "CO
 
 export const YoYoTest: React.FC = () => {
   // Test Lifecycle State
+  const [displayDate] = useState(() => new Date());
   const [testState, setTestState] = useState<TestState>("READY");
   const [countdownNum, setCountdownNum] = useState<number>(3);
   const [isMuted, setIsMuted] = useState<boolean>(false);
@@ -105,7 +99,7 @@ export const YoYoTest: React.FC = () => {
     hasRecoveryWarn1: false,
     completedShuttles: 0,
     reachedTurn: false,
-    animationFrameId: null
+    animationFrameId: null,
   });
 
   const { showToast } = useToast();
@@ -134,6 +128,8 @@ export const YoYoTest: React.FC = () => {
     yoyoAudio.setMuted(nextVal);
   };
 
+  const countdownRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearInterval(countdownRef.current), []);
   // Trigger brief visual pulse on beep
   const triggerBeepVisual = () => {
     setBeepPulse(true);
@@ -153,7 +149,7 @@ export const YoYoTest: React.FC = () => {
     triggerBeepVisual();
 
     let count = 3;
-    const interval = setInterval(() => {
+    const interval = (countdownRef.current = window.setInterval(() => {
       count -= 1;
       if (count > 0) {
         setCountdownNum(count);
@@ -163,7 +159,7 @@ export const YoYoTest: React.FC = () => {
         clearInterval(interval);
         startActualTest();
       }
-    }, 1000);
+    }, 1000));
   };
 
   // Actually launch the running test loop with timestamp precision
@@ -185,7 +181,7 @@ export const YoYoTest: React.FC = () => {
       hasRecoveryWarn1: false,
       completedShuttles: 0,
       reachedTurn: false,
-      animationFrameId: null
+      animationFrameId: null,
     };
 
     setTestState("RUNNING");
@@ -199,6 +195,7 @@ export const YoYoTest: React.FC = () => {
     triggerBeepVisual();
   };
 
+  const finishFromTimer = React.useEffectEvent(() => handleFinishTest());
   // Main Test Timing Loop using requestAnimationFrame + Timestamps
   useEffect(() => {
     if (testState !== "RUNNING" && testState !== "RECOVERY") {
@@ -225,7 +222,7 @@ export const YoYoTest: React.FC = () => {
       const currentShuttle = ALL_YOYO_SHUTTLES[eng.shuttleIndex];
       if (!currentShuttle) {
         // Elite athlete finished all levels!
-        handleFinishTest();
+        finishFromTimer();
         return;
       }
 
@@ -314,6 +311,7 @@ export const YoYoTest: React.FC = () => {
         // Recovery finished (10s elapsed) -> Begin next shuttle!
         if (recElapsedSec >= 10.0) {
           eng.shuttleIndex += 1;
+          eng.recoveryStartTime = 0;
           eng.testState = "RUNNING";
           eng.shuttlePhaseStartTime = now;
           eng.hasTurnBeeped = false;
@@ -367,7 +365,7 @@ export const YoYoTest: React.FC = () => {
   };
 
   // Finish / Terminate Test
-  const handleFinishTest = () => {
+  function handleFinishTest() {
     const eng = engineRef.current;
     eng.testState = "COMPLETED";
     setTestState("COMPLETED");
@@ -388,7 +386,7 @@ export const YoYoTest: React.FC = () => {
       finalSpeed: currShuttle.speedKmH,
       distanceMeters: finalDist,
       durationSeconds: finalDurationSec,
-      estimatedCalories: estimatedCal
+      estimatedCalories: estimatedCal,
     };
 
     setCompletedSummary(summary);
@@ -399,7 +397,7 @@ export const YoYoTest: React.FC = () => {
     } catch {
       // ignore
     }
-  };
+  }
 
   // Reset to Ready screen
   const handleResetToReady = () => {
@@ -426,11 +424,11 @@ export const YoYoTest: React.FC = () => {
         finalSpeed: completedSummary.finalSpeed,
         distance: completedSummary.distanceMeters,
         duration: completedSummary.durationSeconds,
-        calories: completedSummary.estimatedCalories
+        calories: completedSummary.estimatedCalories,
       });
 
       setJustSavedId(saved.id);
-      showToast("Yo-Yo test result saved to your profile!", "success");
+      showToast(saved.pending ? "Test stored on device. Sync pending." : "Yo-Yo test saved.", "success");
       await loadHistory();
     } catch (err: any) {
       showToast(err.message || "Failed to save Yo-Yo test.", "error");
@@ -446,7 +444,28 @@ export const YoYoTest: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Test Active / Control Panel */}
+      {testState === "READY" && (
+        <div className="flex flex-wrap gap-3">
+          <button
+            className="ft-link"
+            onClick={() => {
+              yoyoAudio.init();
+              yoyoAudio.setMuted(false);
+              yoyoAudio.playStartBeep();
+              setIsMuted(false);
+            }}
+          >
+            Check audio
+          </button>
+          {savedTests.length > 0 && (
+            <span className="text-sm">
+              Last result · {savedTests[0].distance} m{" "}
+              {savedTests.length > 1 &&
+                " · " + (savedTests[0].distance - savedTests[1].distance) + " m vs previous"}
+            </span>
+          )}
+        </div>
+      )}
       <div
         className={`relative overflow-hidden rounded-3xl bg-slate-900 border transition-all duration-300 ${
           beepPulse
@@ -467,8 +486,8 @@ export const YoYoTest: React.FC = () => {
                   testState === "RUNNING"
                     ? "bg-emerald-400"
                     : testState === "RECOVERY"
-                    ? "bg-amber-400"
-                    : "bg-slate-400"
+                      ? "bg-amber-400"
+                      : "bg-slate-400"
                 }`}
               />
               <span
@@ -476,8 +495,8 @@ export const YoYoTest: React.FC = () => {
                   testState === "RUNNING"
                     ? "bg-emerald-500"
                     : testState === "RECOVERY"
-                    ? "bg-amber-500"
-                    : "bg-slate-400"
+                      ? "bg-amber-500"
+                      : "bg-slate-400"
                 }`}
               />
             </span>
@@ -516,7 +535,7 @@ export const YoYoTest: React.FC = () => {
               >
                 <div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-bold uppercase tracking-wider mb-2">
-                    <Trophy size={13} /> Official Jens Bangsbo Protocol
+                    <Trophy size={13} /> 20 m shuttle protocol
                   </span>
                   <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight font-['Plus_Jakarta_Sans']">
                     YO-YO TEST
@@ -552,9 +571,7 @@ export const YoYoTest: React.FC = () => {
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
                       Course Layout Diagram
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-400">
-                      20m Sprint + 5m Recovery
-                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-400">20m Sprint + 5m Recovery</span>
                   </div>
 
                   {/* Pitch representation */}
@@ -611,7 +628,9 @@ export const YoYoTest: React.FC = () => {
                     <ul className="list-disc list-inside space-y-1 text-slate-400 text-[11px] sm:text-xs pl-1">
                       <li>Run between the two lines according to the audio beep.</li>
                       <li>Turn at the 20m line when the turn beep sounds and sprint back to start.</li>
-                      <li>Return during the 10-second active recovery period (jog around the 5m recovery marker).</li>
+                      <li>
+                        Return during the 10-second active recovery period (jog around the 5m recovery marker).
+                      </li>
                       <li>The test becomes progressively faster with each level.</li>
                     </ul>
                   </div>
@@ -623,7 +642,8 @@ export const YoYoTest: React.FC = () => {
                   <div className="space-y-0.5">
                     <p className="font-bold text-amber-200">Safety Notice</p>
                     <p className="text-[11px] sm:text-xs text-amber-300/90 leading-relaxed">
-                      Perform the test in a safe, clear 20-meter space. Stop if you feel unwell or unsafe. FitTrack is designed for fitness tracking and is not a medical diagnostic tool.
+                      Perform the test in a safe, clear 20-meter space. Stop if you feel unwell or unsafe.
+                      FitTrack is designed for fitness tracking and is not a medical diagnostic tool.
                     </p>
                   </div>
                 </div>
@@ -678,10 +698,10 @@ export const YoYoTest: React.FC = () => {
                     testState === "PAUSED"
                       ? "bg-amber-500/20 border border-amber-500 text-amber-300"
                       : testState === "RECOVERY"
-                      ? "bg-amber-500/20 border border-amber-400 text-amber-300"
-                      : shuttlePhase === "OUT"
-                      ? "bg-blue-600/30 border border-blue-500 text-blue-300"
-                      : "bg-emerald-600/30 border border-emerald-500 text-emerald-300"
+                        ? "bg-amber-500/20 border border-amber-400 text-amber-300"
+                        : shuttlePhase === "OUT"
+                          ? "bg-blue-600/30 border border-blue-500 text-blue-300"
+                          : "bg-emerald-600/30 border border-emerald-500 text-emerald-300"
                   }`}
                 >
                   {testState === "PAUSED" ? (
@@ -691,13 +711,9 @@ export const YoYoTest: React.FC = () => {
                       🚶 ACTIVE RECOVERY (10s) — NEXT SHUTTLE IN {nextBeepSeconds.toFixed(1)}s
                     </span>
                   ) : shuttlePhase === "OUT" ? (
-                    <span className="text-sm sm:text-base">
-                      ⚡ SPRINT OUT TO TURN LINE (20m)
-                    </span>
+                    <span className="text-sm sm:text-base">⚡ SPRINT OUT TO TURN LINE (20m)</span>
                   ) : (
-                    <span className="text-sm sm:text-base">
-                      🏁 SPRINT BACK TO START LINE (20m)
-                    </span>
+                    <span className="text-sm sm:text-base">🏁 SPRINT BACK TO START LINE (20m)</span>
                   )}
                 </div>
 
@@ -734,8 +750,8 @@ export const YoYoTest: React.FC = () => {
                       {testState === "RECOVERY"
                         ? "Prepare at Start Line"
                         : shuttlePhase === "OUT"
-                        ? "Turn line beep"
-                        : "Finish shuttle beep"}
+                          ? "Turn line beep"
+                          : "Finish shuttle beep"}
                     </span>
                   </div>
 
@@ -747,9 +763,7 @@ export const YoYoTest: React.FC = () => {
                     <div className="text-4xl sm:text-6xl font-black text-white font-['Plus_Jakarta_Sans'] tracking-tight mt-1">
                       {currentShuttle.speedKmH.toFixed(1)}
                     </div>
-                    <span className="text-xs font-bold text-slate-400 mt-1 uppercase">
-                      km/h
-                    </span>
+                    <span className="text-xs font-bold text-slate-400 mt-1 uppercase">km/h</span>
                   </div>
                 </div>
 
@@ -759,9 +773,7 @@ export const YoYoTest: React.FC = () => {
                     <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase">
                       TOTAL DISTANCE
                     </span>
-                    <p className="text-base sm:text-xl font-black text-white mt-0.5">
-                      {metersStr}
-                    </p>
+                    <p className="text-base sm:text-xl font-black text-white mt-0.5">{metersStr}</p>
                     <span className="text-[10px] text-slate-400 font-medium">{kmStr}</span>
                   </div>
 
@@ -776,12 +788,8 @@ export const YoYoTest: React.FC = () => {
                   </div>
 
                   <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-3 text-center">
-                    <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase">
-                      SHUTTLES
-                    </span>
-                    <p className="text-base sm:text-xl font-black text-white mt-0.5">
-                      {completedFullShuttles}
-                    </p>
+                    <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase">SHUTTLES</span>
+                    <p className="text-base sm:text-xl font-black text-white mt-0.5">{completedFullShuttles}</p>
                     <span className="text-[10px] text-emerald-400 font-medium">Completed</span>
                   </div>
                 </div>
@@ -864,22 +872,19 @@ export const YoYoTest: React.FC = () => {
       </div>
 
       {/* Result Modal */}
-      <Modal
-        isOpen={showResultModal}
-        onClose={() => setShowResultModal(false)}
-        title="🏆 Yo-Yo Test Result"
-      >
+      <Modal isOpen={showResultModal} onClose={() => setShowResultModal(false)} title="🏆 Yo-Yo Test Result">
         {completedSummary && (
           <div className="space-y-6">
             <div className="text-center py-2">
               <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-                Official Yo-Yo IR1 Score
+                Yo-Yo IR1 result
               </span>
               <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white mt-1">
                 Level {completedSummary.finalLevel}.{completedSummary.finalShuttle}
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                Completed on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                Completed on{" "}
+                {displayDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
               </p>
             </div>
 
@@ -965,9 +970,7 @@ export const YoYoTest: React.FC = () => {
         {savedTests.length === 0 ? (
           <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
             <Trophy size={32} className="mx-auto text-slate-400/60" />
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-              No Yo-Yo tests logged yet.
-            </p>
+            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No Yo-Yo tests logged yet.</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
               Complete your first 20m shuttle test to establish your baseline endurance and recovery score!
             </p>
@@ -1003,9 +1006,7 @@ export const YoYoTest: React.FC = () => {
                     <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
                       {t.finalSpeed.toFixed(1)} km/h
                     </span>
-                    <p className="text-[11px] text-slate-400 font-mono">
-                      {formatDuration(t.duration)}
-                    </p>
+                    <p className="text-[11px] text-slate-400 font-mono">{formatDuration(t.duration)}</p>
                   </div>
                 </div>
 

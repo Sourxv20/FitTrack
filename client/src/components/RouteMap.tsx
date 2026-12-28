@@ -1,9 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import workerURL from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+maplibregl.setWorkerUrl(new URL(workerURL, window.location.href).href);
 import { RoutePoint } from "../types";
 import { useTheme } from "../context/ThemeContext";
 
+function lines(points: RoutePoint[]) {
+  const groups: number[][][] = [];
+  points.forEach((p, i) => {
+    if (!i || p.segment !== points[i - 1].segment) groups.push([]);
+    groups[groups.length - 1].push([p.longitude, p.latitude]);
+  });
+  return groups.filter((g) => g.length > 1);
+}
 interface RouteMapProps {
   center: { lat: number; lng: number };
   points: RoutePoint[];
@@ -24,8 +34,8 @@ function buildRasterStyle(isDark: boolean): maplibregl.StyleSpecification {
         type: "raster",
         tiles: [tileUrl],
         tileSize: 256,
-        attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
-      }
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+      },
     },
     layers: [
       {
@@ -33,9 +43,9 @@ function buildRasterStyle(isDark: boolean): maplibregl.StyleSpecification {
         type: "raster",
         source: "basemap",
         minzoom: 0,
-        maxzoom: 19
-      }
-    ]
+        maxzoom: 19,
+      },
+    ],
   };
 }
 
@@ -44,7 +54,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   points,
   heightClass = "h-72 sm:h-96",
   interactive = true,
-  fitBoundsToRoute = false
+  fitBoundsToRoute = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -53,7 +63,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || webglFailed) return;
 
     try {
       const map = new maplibregl.Map({
@@ -62,9 +72,10 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         center: [center.lng, center.lat],
         zoom: 15,
         interactive,
-        attributionControl: { compact: true }
+        attributionControl: { compact: true },
       });
 
+      map.on("error", () => setWebglFailed(true));
       map.on("load", () => {
         map.addSource("run-route", {
           type: "geojson",
@@ -72,10 +83,10 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             type: "Feature",
             properties: {},
             geometry: {
-              type: "LineString",
-              coordinates: points.map((p) => [p.longitude, p.latitude])
-            }
-          }
+              type: "MultiLineString",
+              coordinates: lines(points),
+            },
+          },
         });
 
         map.addLayer({
@@ -84,12 +95,12 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           source: "run-route",
           layout: {
             "line-join": "round",
-            "line-cap": "round"
+            "line-cap": "round",
           },
           paint: {
             "line-color": "#FF7A45",
-            "line-width": 4
-          }
+            "line-width": 4,
+          },
         });
       });
 
@@ -114,7 +125,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     } catch {
       setWebglFailed(true);
     }
-  }, [isDark]);
+  }, [isDark, webglFailed]);
 
   // Update route source & center dynamically
   useEffect(() => {
@@ -128,9 +139,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         type: "Feature",
         properties: {},
         geometry: {
-          type: "LineString",
-          coordinates: coords
-        }
+          type: "MultiLineString",
+          coordinates: lines(points),
+        },
       });
     }
 
@@ -143,10 +154,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     }
 
     if (fitBoundsToRoute && coords.length >= 2) {
-      const bounds = coords.reduce(
-        (b, c) => b.extend(c),
-        new maplibregl.LngLatBounds(coords[0], coords[0])
-      );
+      const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
       map.fitBounds(bounds, { padding: 36, duration: 300 });
     } else {
       map.panTo([targetLng, targetLat], { duration: 250 });
@@ -167,7 +175,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             .map((p, idx) => {
               const x = 24 + ((p.longitude - minLng) / (maxLng - minLng || 0.001)) * 352;
               const y = 176 - ((p.latitude - minLat) / (maxLat - minLat || 0.001)) * 152;
-              return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+              return `${idx === 0 || p.segment !== points[idx - 1].segment ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
             })
             .join(" ")
         : "";
@@ -177,11 +185,20 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         className={`w-full ${heightClass} rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)] flex items-center justify-center relative overflow-hidden`}
       >
         <svg viewBox="0 0 400 200" className="w-full h-full" role="img" aria-label="GPS route preview">
-          {d && <path d={d} fill="none" stroke="var(--run)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
-          <circle cx={points.length ? 200 : 200} cy={100} r="5" fill="var(--run)" />
+          {d && (
+            <path
+              d={d}
+              fill="none"
+              stroke="var(--run)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {points.length < 2 && <circle cx={200} cy={100} r="5" fill="var(--run)" />}
         </svg>
         <span className="absolute bottom-2 left-3 text-[11px] text-[var(--text-tertiary)] tabular">
-          {center.lat.toFixed(4)}, {center.lng.toFixed(4)}
+          Map tiles unavailable · Route preview
         </span>
       </div>
     );

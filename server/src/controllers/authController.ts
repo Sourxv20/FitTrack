@@ -1,267 +1,183 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
+import { randomInt, randomBytes, createHmac } from "node:crypto";
+import { z } from "zod";
 import bcrypt from "bcryptjs";
+import { env } from "../config/env.js";
 import { prisma } from "../config/prisma.js";
-import { registerSchema, loginSchema, emailLoginSchema } from "../validators/authValidators.js";
-import { generateTokens, verifyRefreshToken, generateAccessToken } from "../utils/jwt.js";
-import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
+import { registerSchema, loginSchema, passwordSchema } from "../validators/authValidators.js";
+import { AuthenticatedRequest, beginSession, endSession } from "../middleware/authMiddleware.js";
 
-export async function register(req: Request, res: Response, next: NextFunction): Promise<void> {
+const key = process.env.OTP_SECRET || randomBytes(32);
+const userFields = {
+  id: true,
+  name: true,
+  username: true,
+  email: true,
+  createdAt: true,
+  profile: true,
+  settings: true,
+} as const;
+const challenge = z.object({
+  email: z.string().trim().email().toLowerCase(),
+  purpose: z.enum(["register", "reset", "login"]),
+});
+const verify = challenge.extend({ code: z.string().regex(/^\d{8}$/) });
+const hash = (email: string, purpose: string, code: string) =>
+  createHmac("sha256", key)
+    .update(JSON.stringify([email, purpose, code]))
+    .digest("hex");
+const invalid = { message: "Invalid or expired code. Request a new one." };
+
+export async function requestCode(req: Request, res: Response, next: NextFunction) {
   try {
-    const validated = registerSchema.parse(req.body);
-
-    const existingUser = await prisma.user.findUnique({
-      where: { email: validated.email.toLowerCase() }
-    });
-
-    if (existingUser) {
-      res.status(409).json({ success: false, message: "An account with this email already exists." });
+    if (!env.codes) {
+      res.status(503).json({ message: "Email codes are temporarily unavailable. Please try again later." });
       return;
     }
+    const { email, purpose } = challenge.parse(req.body);
+    const code = randomInt(10000000, 100000000).toString();
+    const record = {
+      digest: hash(email, purpose, code),
+      expires: new Date(Date.now() + 600000),
+      attempts: 0,
+    };
+    await prisma.challenge.deleteMany({ where: { expires: { lt: new Date() } } });
+    await prisma.challenge.upsert({
+      where: { email_purpose: { email, purpose } },
+      create: { email, purpose, ...record },
+      update: record,
+    });
+    // Identical delivery path for every address, independent of account existence.
+    if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
+      const delivery = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          Authorization: "Bearer " + process.env.RESEND_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.MAIL_FROM,
+          to: [email],
+          subject: "FitTrack verification code",
+          text:
+            "Your FitTrack " +
+            purpose +
+            " code is " +
+            code +
+            ". It expires in 10 minutes. If you did not request this, ignore this email.",
+        }),
+      });
+      if (!delivery.ok) throw new Error("Code delivery unavailable");
+    } else if (!env.production) console.info("[local code]", purpose, email, code);
+    res.json({
+      success: true,
+      local: !env.production && !(process.env.RESEND_API_KEY && process.env.MAIL_FROM),
+    });
+  } catch (e) {
+    next(e);
+  }
+}
 
-    const passwordHash = await bcrypt.hash(validated.password, 10);
+async function consume(email: string, purpose: string, code: string) {
+  if (!env.codes) return false;
+  const where = { email, purpose, attempts: { lt: 5 }, expires: { gt: new Date() } };
+  const result = await prisma.challenge.deleteMany({
+    where: { ...where, digest: hash(email, purpose, code) },
+  });
+  if (!result.count) await prisma.challenge.updateMany({ where, data: { attempts: { increment: 1 } } });
+  return result.count === 1;
+}
 
+export async function register(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { email, code, name, username, password } = registerSchema.parse(req.body);
+    if (!(await consume(email, "register", code))) {
+      res.status(400).json(invalid);
+      return;
+    }
     const user = await prisma.user.create({
       data: {
-        name: validated.name.trim(),
-        email: validated.email.toLowerCase(),
-        passwordHash,
-        profile: {
-          create: {
-            fitnessGoal: "Build muscle",
-            runningGoal: "5K Run",
-            dailyCalorieTarget: 500,
-            weight: 72,
-            height: 175
-          }
-        },
-        settings: {
-          create: {
-            theme: "system",
-            units: "metric",
-            notifications: true
-          }
-        }
+        name,
+        username,
+        email,
+        passwordHash: await bcrypt.hash(password, 12),
+        profile: { create: {} },
+        settings: { create: {} },
       },
-      include: {
-        profile: true,
-        settings: true
-      }
+      select: userFields,
     });
-
-    const tokens = generateTokens(user.id);
-
-    res.status(201).json({
-      success: true,
-      message: "Registration successful. Welcome to FitTrack!",
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          username: (validated.username || user.name).toLowerCase().replace(/[^a-z0-9_]/g, ""),
-          email: user.email,
-          profile: user.profile,
-          settings: user.settings
-        },
-        ...tokens
-      }
-    });
-  } catch (error) {
-    next(error);
+    await beginSession(req, res, user.id);
+    res.status(201).json({ success: true, data: { user } });
+  } catch (e) {
+    next(e);
   }
 }
 
-export async function login(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function login(req: Request, res: Response, next: NextFunction) {
   try {
-    const validated = loginSchema.parse(req.body);
-    const identifier = validated.email.trim();
-    const isEmail = identifier.includes("@");
-
-    const user = await prisma.user.findFirst({
-      where: isEmail
-        ? { email: identifier.toLowerCase() }
-        : {
-            OR: [
-              { email: identifier.toLowerCase() },
-              { name: { equals: identifier, mode: "insensitive" } }
-            ]
-          },
-      include: {
-        profile: true,
-        settings: true
-      }
+    const data = loginSchema.parse(req.body);
+    const identifier = data.email.trim().toLowerCase();
+    const entry = await prisma.user.findUnique({
+      where: identifier.includes("@") ? { email: identifier } : { username: identifier },
+      select: { ...userFields, passwordHash: true },
     });
-
-    if (!user) {
-      res.status(401).json({ success: false, message: "Invalid email/username or password." });
+    if (!entry || !(await bcrypt.compare(data.password, entry.passwordHash))) {
+      res.status(401).json({ message: "Invalid credentials." });
       return;
     }
-
-    const isMatch = await bcrypt.compare(validated.password, user.passwordHash);
-    if (!isMatch) {
-      res.status(401).json({ success: false, message: "Invalid email/username or password." });
-      return;
-    }
-
-    const tokens = generateTokens(user.id);
-
-    res.json({
-      success: true,
-      message: "Logged in successfully.",
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          username: user.name.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-          email: user.email,
-          profile: user.profile,
-          settings: user.settings
-        },
-        ...tokens
-      }
-    });
-  } catch (error) {
-    next(error);
+    const { passwordHash, ...user } = entry;
+    await beginSession(req, res, user.id);
+    res.json({ success: true, data: { user } });
+  } catch (e) {
+    next(e);
   }
 }
 
-export async function emailLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function redeem(req: Request, res: Response, next: NextFunction) {
   try {
-    const validated = emailLoginSchema.parse(req.body);
-    const cleanEmail = validated.email.toLowerCase().trim();
-
-    let user = await prisma.user.findUnique({
-      where: { email: cleanEmail },
-      include: {
-        profile: true,
-        settings: true
-      }
-    });
-
+    const { email, purpose, code } = verify.parse(req.body);
+    const password = purpose === "reset" ? passwordSchema.parse(req.body.password) : null;
+    if (purpose === "register" || !(await consume(email, purpose, code))) {
+      res.status(400).json(invalid);
+      return;
+    }
+    const user = await prisma.user.findUnique({ where: { email }, select: userFields });
     if (!user) {
-      const derivedName = cleanEmail
-        .split("@")[0]
-        .replace(/[._-]/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-
-      const defaultPassword = "FitTrack_" + Math.random().toString(36).substring(2, 8);
-      const passwordHash = await bcrypt.hash(defaultPassword, 10);
-
-      user = await prisma.user.create({
-        data: {
-          name: derivedName || "Athlete",
-          email: cleanEmail,
-          passwordHash,
-          profile: {
-            create: {
-              fitnessGoal: "Build muscle",
-              runningGoal: "5K Run",
-              dailyCalorieTarget: 500,
-              weight: 72,
-              height: 175
-            }
-          },
-          settings: {
-            create: {
-              theme: "system",
-              units: "metric",
-              notifications: true
-            }
-          }
-        },
-        include: {
-          profile: true,
-          settings: true
-        }
+      res.status(400).json(invalid);
+      return;
+    }
+    if (password) {
+      await prisma.user.update({
+        where: { email },
+        data: { passwordHash: await bcrypt.hash(password, 12), sessions: { deleteMany: {} } },
       });
+      await prisma.challenge.deleteMany({ where: { email } });
+      res.json({ success: true });
+      return;
     }
-
-    const tokens = generateTokens(user.id);
-
-    res.json({
-      success: true,
-      message: "Logged in successfully with email.",
-      data: {
-        user: {
-          id: user.id,
-          name: user.name,
-          username: user.name.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-          email: user.email,
-          profile: user.profile,
-          settings: user.settings
-        },
-        ...tokens
-      }
-    });
-  } catch (error) {
-    next(error);
+    await beginSession(req, res, user.id);
+    res.json({ success: true, data: { user } });
+  } catch (e) {
+    next(e);
   }
 }
 
-export async function refresh(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getMe(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const { refreshToken } = req.body;
-
-    if (!refreshToken) {
-      res.status(400).json({ success: false, message: "Refresh token is required." });
-      return;
-    }
-
-    const payload = verifyRefreshToken(refreshToken);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true }
-    });
-
-    if (!user) {
-      res.status(401).json({ success: false, message: "User not found or session revoked." });
-      return;
-    }
-
-    const newAccessToken = generateAccessToken(user.id);
-
     res.json({
       success: true,
-      data: {
-        accessToken: newAccessToken
-      }
+      data: await prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: userFields }),
     });
-  } catch (error) {
-    res.status(401).json({ success: false, message: "Invalid or expired refresh token." });
+  } catch (e) {
+    next(e);
   }
 }
-
-export async function getMe(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function logout(req: Request, res: Response, next: NextFunction) {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: req.userId },
-      include: {
-        profile: true,
-        settings: true
-      }
-    });
-
-    if (!user) {
-      res.status(404).json({ success: false, message: "User not found." });
-      return;
-    }
-
-    res.json({
-      success: true,
-      data: {
-        id: user.id,
-        name: user.name,
-        username: user.name.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-        email: user.email,
-        createdAt: user.createdAt,
-        profile: user.profile,
-        settings: user.settings
-      }
-    });
-  } catch (error) {
-    next(error);
+    await endSession(req, res);
+    res.json({ success: true });
+  } catch (e) {
+    next(e);
   }
-}
-
-export async function logout(_req: Request, res: Response): Promise<void> {
-  res.json({ success: true, message: "Logged out successfully." });
 }

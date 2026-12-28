@@ -1,3 +1,5 @@
+import { CloudStatus } from "./CloudStatus";
+import { authService } from "../../services/authService";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ArrowRight, AlertCircle, Check } from "lucide-react";
@@ -16,6 +18,8 @@ export const Register: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const [code, setCode] = useState(""),
+    [sent, setSent] = useState("");
   const { register } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -37,8 +41,8 @@ export const Register: React.FC = () => {
       setError("Please enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 10) {
+      setError("Password must be at least 10 characters.");
       return;
     }
     if (password !== confirmPassword) {
@@ -48,9 +52,14 @@ export const Register: React.FC = () => {
 
     setLoading(true);
     try {
-      await register(name.trim(), cleanUser, email.trim(), password, confirmPassword);
+      if (!sent) {
+        const result = await authService.send(email, "register");
+        setSent(result.local ? "Use the code printed by the local server." : "Check your inbox for a code.");
+        return;
+      }
+      await register(name.trim(), cleanUser, email.trim(), password, confirmPassword, code);
       showToast("Account created. Welcome to FitTrack.", "success");
-      navigate("/dashboard");
+      navigate("/dashboard?welcome=1");
     } catch (err: any) {
       setError(err.message || "Registration failed.");
     } finally {
@@ -65,7 +74,10 @@ export const Register: React.FC = () => {
           <Link to="/" aria-label="FitTrack Home">
             <Logo size="md" showText />
           </Link>
-          <Link to="/login" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <Link
+            to="/login"
+            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
             Sign in
           </Link>
         </div>
@@ -78,6 +90,7 @@ export const Register: React.FC = () => {
             </p>
           </div>
 
+          <CloudStatus />
           {error && (
             <div
               role="alert"
@@ -114,7 +127,10 @@ export const Register: React.FC = () => {
               autoComplete="email"
               placeholder="jordan@example.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setSent("");
+              }}
               required
             />
 
@@ -122,7 +138,7 @@ export const Register: React.FC = () => {
               label="Password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Minimum 6 characters"
+              placeholder="Minimum 10 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -148,6 +164,21 @@ export const Register: React.FC = () => {
               required
             />
 
+            {sent && (
+              <>
+                <p className="text-sm">{sent}</p>
+                <Input
+                  label="8-digit code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+                <button className="ft-link" type="button" onClick={() => setSent("")}>
+                  Request another code
+                </button>
+              </>
+            )}
             <Button
               type="submit"
               variant="primary"
@@ -156,7 +187,7 @@ export const Register: React.FC = () => {
               loading={loading}
               rightIcon={<ArrowRight size={16} strokeWidth={1.5} />}
             >
-              Create free account
+              {sent ? "Verify & create account" : "Send verification code"}
             </Button>
           </form>
 
@@ -171,8 +202,12 @@ export const Register: React.FC = () => {
         <div className="text-xs text-[var(--text-tertiary)] flex items-center justify-between">
           <span>FitTrack</span>
           <div className="flex gap-4">
-            <Link to="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
-            <Link to="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
+            <Link to="/privacy" className="hover:text-[var(--text-primary)]">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-[var(--text-primary)]">
+              Terms
+            </Link>
           </div>
         </div>
       </div>

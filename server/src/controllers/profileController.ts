@@ -9,8 +9,8 @@ export async function getProfile(req: AuthenticatedRequest, res: Response, next:
       where: { id: req.userId },
       include: {
         profile: true,
-        settings: true
-      }
+        settings: true,
+      },
     });
 
     if (!user) {
@@ -23,11 +23,12 @@ export async function getProfile(req: AuthenticatedRequest, res: Response, next:
       data: {
         id: user.id,
         name: user.name,
+        username: user.username,
         email: user.email,
         createdAt: user.createdAt,
         profile: user.profile,
-        settings: user.settings
-      }
+        settings: user.settings,
+      },
     });
   } catch (error) {
     next(error);
@@ -39,10 +40,10 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response, ne
     const validated = profileUpdateSchema.parse(req.body);
 
     // Update user's name if provided
-    if (validated.name) {
+    if (validated.name || validated.username) {
       await prisma.user.update({
         where: { id: req.userId },
-        data: { name: validated.name.trim() }
+        data: { name: validated.name?.trim(), username: validated.username },
       });
     }
 
@@ -56,7 +57,7 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response, ne
         runningGoal: validated.runningGoal,
         dailyCalorieTarget: validated.dailyCalorieTarget,
         bio: validated.bio,
-        avatarUrl: validated.avatarUrl
+        avatarUrl: validated.avatarUrl,
       },
       create: {
         userId: req.userId!,
@@ -66,13 +67,13 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response, ne
         runningGoal: validated.runningGoal,
         dailyCalorieTarget: validated.dailyCalorieTarget ?? 500,
         bio: validated.bio,
-        avatarUrl: validated.avatarUrl
-      }
+        avatarUrl: validated.avatarUrl,
+      },
     });
 
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
-      select: { id: true, name: true, email: true, createdAt: true }
+      select: { id: true, name: true, username: true, email: true, createdAt: true },
     });
 
     res.json({
@@ -80,8 +81,8 @@ export async function updateProfile(req: AuthenticatedRequest, res: Response, ne
       message: "Profile updated successfully.",
       data: {
         ...user,
-        profile: updatedProfile
-      }
+        profile: updatedProfile,
+      },
     });
   } catch (error) {
     next(error);
@@ -97,27 +98,23 @@ export async function exportData(req: AuthenticatedRequest, res: Response, next:
       include: {
         profile: true,
         settings: true,
+        library: true,
+        yoyoTests: true,
         workoutSessions: {
           include: {
-            sets: {
-              include: {
-                exercise: {
-                  select: { name: true, category: true }
-                }
-              }
-            }
+            sets: true,
           },
-          orderBy: { startedAt: "desc" }
+          orderBy: { startedAt: "desc" },
         },
         runs: {
           include: {
             routePoints: {
-              orderBy: { pointIndex: "asc" }
-            }
+              orderBy: { pointIndex: "asc" },
+            },
           },
-          orderBy: { startedAt: "desc" }
-        }
-      }
+          orderBy: { startedAt: "desc" },
+        },
+      },
     });
 
     if (!user) {
@@ -128,9 +125,9 @@ export async function exportData(req: AuthenticatedRequest, res: Response, next:
     if (format === "csv") {
       // Generate clean CSV of workouts and runs
       let csv = "TYPE,ID,TITLE/DATE,DURATION_MIN,DISTANCE_KM,CALORIES,SETS_OR_PACE\n";
-      
+
       user.workoutSessions.forEach((w) => {
-        csv += `Workout,"${w.id}","${w.title}",${Math.round(w.durationSeconds / 60)},0,${w.caloriesBurned},${w.sets.length} sets\n`;
+        csv += `Workout,"${w.id}","${w.title.replace(/^[=+@-]/, "'$&").replaceAll('"', '""')}",${Math.round(w.durationSeconds / 60)},0,${w.caloriesBurned},${w.sets.length} sets\n`;
       });
 
       user.runs.forEach((r) => {
@@ -152,8 +149,9 @@ export async function exportData(req: AuthenticatedRequest, res: Response, next:
   </metadata>\n`;
 
       user.runs.forEach((r) => {
-        gpx += `  <trk>\n    <name>FitTrack Run - ${r.startedAt.toISOString().slice(0, 10)} (${r.distanceKm} km)</name>\n    <desc>Duration: ${Math.round(r.durationSeconds / 60)} min | Pace: ${r.avgPace} /km | Burned: ${r.caloriesBurned} kcal</desc>\n    <trkseg>\n`;
-        r.routePoints.forEach((pt) => {
+        gpx += `  <trk>\n    <name>FitTrack Run - ${r.startedAt.toISOString().slice(0, 10)} (${r.distanceKm} km)</name>\n    <desc>Duration: ${Math.round(r.durationSeconds / 60)} min | Pace: ${r.avgPace} | Burned: ${r.caloriesBurned} kcal</desc>\n    <trkseg>\n`;
+        r.routePoints.forEach((pt, index) => {
+          if (index && pt.segment !== r.routePoints[index - 1].segment) gpx += "</trkseg><trkseg>";
           gpx += `      <trkpt lat="${pt.latitude}" lon="${pt.longitude}">\n        <time>${pt.timestamp.toISOString()}</time>\n      </trkpt>\n`;
         });
         gpx += `    </trkseg>\n  </trk>\n`;
@@ -172,7 +170,7 @@ export async function exportData(req: AuthenticatedRequest, res: Response, next:
     res.json({
       success: true,
       exportedAt: new Date(),
-      data: user
+      data: { ...user, passwordHash: undefined },
     });
   } catch (error) {
     next(error);
@@ -182,12 +180,12 @@ export async function exportData(req: AuthenticatedRequest, res: Response, next:
 export async function deleteAccount(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     await prisma.user.delete({
-      where: { id: req.userId }
+      where: { id: req.userId },
     });
 
     res.json({
       success: true,
-      message: "Account and associated data deleted successfully."
+      message: "Account and associated data deleted successfully.",
     });
   } catch (error) {
     next(error);

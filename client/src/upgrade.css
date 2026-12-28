@@ -1,0 +1,134 @@
+.ft-panel,
+.ft-details {
+  padding: 1.25rem;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  border-radius: 16px;
+  min-width: 0;
+}
+.ft-details {
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  font-size: 0.825rem;
+}
+.ft-details summary,
+.ft-link {
+  font-weight: 600;
+  cursor: pointer;
+}
+.ft-link {
+  color: var(--gym-text);
+  font-size: 0.85rem;
+}
+.ft-link:hover {
+  text-decoration: underline;
+}
+.ft-feature {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background: #101c32;
+  padding: clamp(22px, 4vw, 38px);
+  border-radius: 18px;
+}
+.ft-feature h2 {
+  max-width: 75%;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+.ft-track {
+  position: absolute;
+  right: -3%;
+  bottom: -15%;
+  height: 135%;
+  transform: skew(-22deg);
+  opacity: 0.7;
+  mask-image: linear-gradient(90deg, transparent, #000 65%);
+}
+.ft-kicker {
+  font-size: 0.72rem;
+  color: #c6ff3d;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.ft-field {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  padding: 0.55rem 0.6rem;
+  border-radius: 8px;
+  display: block;
+  width: 100%;
+  font: inherit;
+  min-width: 0;
+}
+.ft-day {
+  display: grid;
+  place-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  padding: 0.6rem 0;
+  border-radius: 10px;
+  background: var(--bg-raised);
+}
+.ft-day strong {
+  font-size: 1rem;
+}
+.ft-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+progress {
+  height: 6px;
+  border-radius: 8px;
+  accent-color: var(--gym);
+}
+@media (max-width: 640px) {
+  .ft-panel {
+    padding: 1rem;
+  }
+  .ft-track {
+    opacity: 0.32;
+    right: -37%;
+  }
+  .ft-feature h2 {
+    max-width: 100%;
+  }
+  .ft-sets td,
+  .ft-sets th {
+    padding-inline: 0.25rem;
+  }
+  .ft-sets input {
+    max-width: 64px;
+  }
+  .ft-sets td:nth-child(2),
+  .ft-sets th:nth-child(2) {
+    white-space: normal;
+    font-size: 0.65rem;
+  }
+}
+@media print {
+  body:has(.ft-print) * {
+    visibility: hidden;
+  }
+  body:has(.ft-print) .ft-print,
+  body:has(.ft-print) .ft-print * {
+    visibility: visible;
+    color: #111 !important;
+    background: white !important;
+  }
+  .ft-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .ft-print button {
+    display: none;
+  }
+}

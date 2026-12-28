@@ -9,7 +9,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
-  Palette
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Logo } from "./Logo";
@@ -25,7 +24,7 @@ const navItems = [
   { name: "Gym", path: "/gym", icon: Dumbbell },
   { name: "Running", path: "/running", icon: Footprints },
   { name: "Progress", path: "/progress", icon: TrendingUp },
-  { name: "Settings", path: "/settings", icon: Settings }
+  { name: "Settings", path: "/settings", icon: Settings },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse }) => {
@@ -40,7 +39,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
     >
       <div className="p-3 space-y-6">
         <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"} pt-1`}>
-          <NavLink to="/dashboard" className="flex items-center gap-2.5 focus-visible:outline-2" aria-label="FitTrack Dashboard">
+          <NavLink
+            to="/dashboard"
+            className="flex items-center gap-2.5 focus-visible:outline-2"
+            aria-label="FitTrack Dashboard"
+          >
             <Logo size="sm" showText={!collapsed} />
           </NavLink>
           {!collapsed && (
@@ -95,24 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggleCollapse })
       </div>
 
       <div className="p-3 border-t border-[var(--border-default)] space-y-2">
-        <NavLink
-          to="/design-system"
-          title={collapsed ? "Design System" : undefined}
-          className={({ isActive }) =>
-            `flex items-center ${
-              collapsed ? "justify-center px-0" : "gap-3 px-3"
-            } h-9 rounded-[8px] text-xs font-medium ${
-              isActive
-                ? "bg-[var(--bg-raised)] text-[var(--text-primary)]"
-                : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
-            }`
-          }
+        <div
+          className={`flex items-center ${collapsed ? "justify-center flex-col gap-2" : "justify-between gap-2"} pt-1`}
         >
-          <Palette size={16} strokeWidth={1.5} className="shrink-0" />
-          {!collapsed && <span>Design System</span>}
-        </NavLink>
-
-        <div className={`flex items-center ${collapsed ? "justify-center flex-col gap-2" : "justify-between gap-2"} pt-1`}>
           <NavLink
             to="/profile"
             title={user?.name || "Profile"}

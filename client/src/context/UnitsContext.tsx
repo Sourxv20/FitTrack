@@ -22,10 +22,10 @@ export const UnitsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [goals, setGoalsState] = useState<UserGoals>(() => loadUserGoals());
 
-  const setUnits = (u: Units) => {
+  const setUnits = React.useCallback((u: Units) => {
     setUnitsState(u);
     localStorage.setItem("fittrack_units", u);
-  };
+  }, []);
 
   const setGoals = (g: UserGoals) => {
     setGoalsState(g);
@@ -40,7 +40,7 @@ export const UnitsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         weightUnit: units === "imperial" ? "lb" : "kg",
         distUnit: units === "imperial" ? "mi" : "km",
         goals,
-        setGoals
+        setGoals,
       }}
     >
       {children}

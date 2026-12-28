@@ -1,16 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Dumbbell,
-  Footprints,
-  Check,
-  AlertTriangle,
-  Info,
-  Sun,
-  Moon,
-  Monitor,
-  ArrowLeft
-} from "lucide-react";
+import { Dumbbell, Footprints, Check, AlertTriangle, Info, ArrowLeft } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -18,7 +8,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip as RechartsTooltip
+  Tooltip as RechartsTooltip,
 } from "recharts";
 import {
   Button,
@@ -46,7 +36,7 @@ import {
   DataTable,
   CalendarHeatmap,
   Avatar,
-  Badge
+  Badge,
 } from "../../components/ui";
 import { Logo } from "../../components/Logo";
 import { useTheme } from "../../context/ThemeContext";
@@ -59,13 +49,13 @@ const sampleChartData = [
   { day: "Thu", gym: 0, run: 41 },
   { day: "Fri", gym: 56, run: 18 },
   { day: "Sat", gym: 0, run: 64 },
-  { day: "Sun", gym: 35, run: 0 }
+  { day: "Sun", gym: 35, run: 0 },
 ];
 
 const sampleTableData = [
   { set: 1, prev: "80 kg × 8", weight: "82.5 kg", reps: 8, status: "Done" },
   { set: 2, prev: "82.5 kg × 7", weight: "82.5 kg", reps: 8, status: "PR" },
-  { set: 3, prev: "82.5 kg × 6", weight: "85.0 kg", reps: 6, status: "Pending" }
+  { set: 3, prev: "82.5 kg × 6", weight: "85.0 kg", reps: 6, status: "Pending" },
 ];
 
 export const DesignSystem: React.FC = () => {
@@ -80,14 +70,15 @@ export const DesignSystem: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const [now] = useState(Date.now);
   const heatmapSample = Array.from({ length: 84 }).map((_, i) => {
-    const dt = new Date();
+    const dt = new Date(now);
     dt.setDate(dt.getDate() - (83 - i));
     const iso = dt.toISOString().slice(0, 10);
     return {
       date: iso,
       gymCount: i % 3 === 0 ? 1 : 0,
-      runCount: i % 4 === 0 ? 1 : 0
+      runCount: i % 4 === 0 ? 1 : 0,
     };
   });
 
@@ -114,7 +105,7 @@ export const DesignSystem: React.FC = () => {
             options={[
               { value: "dark", label: "Dark" },
               { value: "light", label: "Light" },
-              { value: "system", label: "System" }
+              { value: "system", label: "System" },
             ]}
           />
         </div>
@@ -124,7 +115,8 @@ export const DesignSystem: React.FC = () => {
         <div>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">FitTrack Design System</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-2 max-w-2xl">
-            Surface-driven dark and light themes, strict 4 px spacing, three radii (8, 12, 16 px), one electric accent, and dedicated Gym and Running domain colours.
+            Surface-driven dark and light themes, strict 4 px spacing, three radii (8, 12, 16 px), one electric
+            accent, and dedicated Gym and Running domain colours.
           </p>
         </div>
 
@@ -138,7 +130,7 @@ export const DesignSystem: React.FC = () => {
               { name: "Raised", bg: "var(--bg-raised)", hex: "#151C2C / #E9EEF5" },
               { name: "Accent", bg: "var(--accent)", hex: "#C6FF3D" },
               { name: "Gym", bg: "var(--gym)", hex: "#7C9CFF" },
-              { name: "Running", bg: "var(--run)", hex: "#FF7A45" }
+              { name: "Running", bg: "var(--run)", hex: "#FF7A45" },
             ].map((swatch) => (
               <div
                 key={swatch.name}
@@ -190,14 +182,13 @@ export const DesignSystem: React.FC = () => {
               </div>
             </div>
             <div className="space-y-2 pt-2">
-              <div className="text-xs font-medium text-[var(--text-secondary)]">4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px</div>
+              <div className="text-xs font-medium text-[var(--text-secondary)]">
+                4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px
+              </div>
               <div className="flex items-end gap-2">
                 {[4, 8, 12, 16, 24, 32, 48, 64].map((px) => (
                   <div key={px} className="flex flex-col items-center gap-1">
-                    <div
-                      className="bg-[var(--accent)] rounded-[8px]"
-                      style={{ width: 12, height: px }}
-                    />
+                    <div className="bg-[var(--accent)] rounded-[8px]" style={{ width: 12, height: px }} />
                     <span className="text-[11px] tabular text-[var(--text-tertiary)]">{px}</span>
                   </div>
                 ))}
@@ -211,11 +202,20 @@ export const DesignSystem: React.FC = () => {
           <h2 className="text-xl font-semibold">Buttons (All Variants & States)</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {(["primary", "secondary", "ghost", "destructive"] as const).map((variant) => (
-              <div key={variant} className="space-y-2 p-3 bg-[var(--bg-base)] rounded-[8px] border border-[var(--border-default)]">
+              <div
+                key={variant}
+                className="space-y-2 p-3 bg-[var(--bg-base)] rounded-[8px] border border-[var(--border-default)]"
+              >
                 <div className="text-xs font-medium uppercase text-[var(--text-secondary)]">{variant}</div>
-                <Button variant={variant} fullWidth>Default</Button>
-                <Button variant={variant} loading fullWidth>Loading</Button>
-                <Button variant={variant} disabled fullWidth>Disabled</Button>
+                <Button variant={variant} fullWidth>
+                  Default
+                </Button>
+                <Button variant={variant} loading fullWidth>
+                  Loading
+                </Button>
+                <Button variant={variant} disabled fullWidth>
+                  Disabled
+                </Button>
               </div>
             ))}
           </div>
@@ -235,11 +235,13 @@ export const DesignSystem: React.FC = () => {
               label="Measurement Units"
               options={[
                 { value: "metric", label: "Metric (kg, km)" },
-                { value: "imperial", label: "Imperial (lb, mi)" }
+                { value: "imperial", label: "Imperial (lb, mi)" },
               ]}
             />
             <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-[var(--text-secondary)]">Weight & Reps Steppers</span>
+              <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                Weight & Reps Steppers
+              </span>
               <div className="flex flex-wrap gap-2">
                 <Stepper value={weight} onChange={setWeight} step={2.5} min={0} label="Weight" unit="kg" />
                 <Stepper value={reps} onChange={setReps} step={1} min={1} label="Reps" unit="reps" />
@@ -261,7 +263,7 @@ export const DesignSystem: React.FC = () => {
               options={[
                 { value: "7d", label: "7 Days" },
                 { value: "30d", label: "30 Days" },
-                { value: "90d", label: "90 Days" }
+                { value: "90d", label: "90 Days" },
               ]}
             />
             <Tabs
@@ -270,7 +272,7 @@ export const DesignSystem: React.FC = () => {
               items={[
                 { id: "overview", label: "Overview" },
                 { id: "sets", label: "Sets", count: 14 },
-                { id: "splits", label: "Splits", count: 5 }
+                { id: "splits", label: "Splits", count: 5 },
               ]}
             />
           </div>
@@ -282,11 +284,21 @@ export const DesignSystem: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <Badge>Default</Badge>
             <Badge variant="accent">PR Set</Badge>
-            <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>Gym</Badge>
-            <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>Running</Badge>
-            <Badge variant="success" icon={<Check size={12} strokeWidth={1.5} />}>GPS Locked</Badge>
-            <Badge variant="warning" icon={<AlertTriangle size={12} strokeWidth={1.5} />}>Weak Signal</Badge>
-            <Badge variant="error" icon={<Info size={12} strokeWidth={1.5} />}>Error</Badge>
+            <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>
+              Gym
+            </Badge>
+            <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>
+              Running
+            </Badge>
+            <Badge variant="success" icon={<Check size={12} strokeWidth={1.5} />}>
+              GPS Locked
+            </Badge>
+            <Badge variant="warning" icon={<AlertTriangle size={12} strokeWidth={1.5} />}>
+              Weak Signal
+            </Badge>
+            <Badge variant="error" icon={<Info size={12} strokeWidth={1.5} />}>
+              Error
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -294,10 +306,16 @@ export const DesignSystem: React.FC = () => {
             <Avatar name="Sourav Pandey" size="md" />
             <Avatar name="Sourav Pandey" size="lg" />
             <Tooltip content="Epley 1RM: w * (1 + reps / 30)">
-              <Button variant="secondary" size="sm">Hover or focus tooltip</Button>
+              <Button variant="secondary" size="sm">
+                Hover or focus tooltip
+              </Button>
             </Tooltip>
-            <Button variant="secondary" size="sm" onClick={() => setModalOpen(true)}>Open Modal</Button>
-            <Button variant="secondary" size="sm" onClick={() => setSheetOpen(true)}>Open Bottom Sheet</Button>
+            <Button variant="secondary" size="sm" onClick={() => setModalOpen(true)}>
+              Open Modal
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setSheetOpen(true)}>
+              Open Bottom Sheet
+            </Button>
             <Button variant="primary" size="sm" onClick={() => showToast("Set 2 logged: 82.5 kg × 8", "success")}>
               Trigger Toast
             </Button>
@@ -308,8 +326,22 @@ export const DesignSystem: React.FC = () => {
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Metrics, Progress Rings, Charts & Heatmap</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile label="Weekly Tonnage" value="18,420" unit="kg" delta="+8.4% vs last wk" deltaPositive domain="gym" />
-            <StatTile label="Run Distance" value="24.6" unit="km" delta="+3.1 km vs last wk" deltaPositive domain="run" />
+            <StatTile
+              label="Weekly Tonnage"
+              value="18,420"
+              unit="kg"
+              delta="+8.4% vs last wk"
+              deltaPositive
+              domain="gym"
+            />
+            <StatTile
+              label="Run Distance"
+              value="24.6"
+              unit="km"
+              delta="+3.1 km vs last wk"
+              deltaPositive
+              domain="run"
+            />
             <StatTile label="Avg Pace" value="5:04" unit="/km" delta="-6 sec/km faster" deltaPositive />
             <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-4 flex items-center justify-between">
               <div>
@@ -321,7 +353,11 @@ export const DesignSystem: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <ChartWrapper title="Weekly Activity" subtitle="Active minutes by discipline" className="lg:col-span-2">
+            <ChartWrapper
+              title="Weekly Activity"
+              subtitle="Active minutes by discipline"
+              className="lg:col-span-2"
+            >
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={sampleChartData}>
@@ -338,7 +374,13 @@ export const DesignSystem: React.FC = () => {
 
             <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 flex items-center justify-around">
               <ProgressRing value={3} max={4} label="Workouts" sublabel="3 / 4" color="var(--gym)" />
-              <ProgressRing value={24.6} max={30} label="Run Distance" sublabel="24.6 / 30 km" color="var(--run)" />
+              <ProgressRing
+                value={24.6}
+                max={30}
+                label="Run Distance"
+                sublabel="24.6 / 30 km"
+                color="var(--run)"
+              />
             </div>
           </div>
 
@@ -366,8 +408,8 @@ export const DesignSystem: React.FC = () => {
                     <Badge variant={r.status === "PR" ? "accent" : r.status === "Done" ? "success" : "default"}>
                       {r.status}
                     </Badge>
-                  )
-                }
+                  ),
+                },
               ]}
             />
 
@@ -399,12 +441,20 @@ export const DesignSystem: React.FC = () => {
             />
           </div>
 
-          <ErrorState message="Could not reach the server to sync sessions." onRetry={() => showToast("Retrying...", "info")} />
+          <ErrorState
+            message="Could not reach the server to sync sessions."
+            onRetry={() => showToast("Retrying...", "info")}
+          />
           <OfflineBanner visible />
         </section>
       </main>
 
-      <Sheet isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Centered Modal" subtitle="Uses 16 px radius and backdrop blur">
+      <Sheet
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Centered Modal"
+        subtitle="Uses 16 px radius and backdrop blur"
+      >
         <p className="text-sm text-[var(--text-secondary)]">
           Modals portal directly to document.body so fixed navigation never overlaps them.
         </p>
@@ -412,8 +462,12 @@ export const DesignSystem: React.FC = () => {
 
       <Sheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} variant="bottom" title="Quick Start">
         <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" leftIcon={<Dumbbell size={16} strokeWidth={1.5} />}>Start Workout</Button>
-          <Button variant="secondary" leftIcon={<Footprints size={16} strokeWidth={1.5} />}>Start Run</Button>
+          <Button variant="secondary" leftIcon={<Dumbbell size={16} strokeWidth={1.5} />}>
+            Start Workout
+          </Button>
+          <Button variant="secondary" leftIcon={<Footprints size={16} strokeWidth={1.5} />}>
+            Start Run
+          </Button>
         </div>
       </Sheet>
     </div>

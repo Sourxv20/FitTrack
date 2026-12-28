@@ -1,15 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  Dumbbell,
-  Footprints,
-  TrendingUp,
-  ChevronDown,
-  ArrowRight,
-  Check,
-  Timer,
-  MapPin
-} from "lucide-react";
+import { Dumbbell, Footprints, TrendingUp, ChevronDown, ArrowRight, Check, Timer, MapPin } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Logo } from "../../components/Logo";
 import { Button, Badge } from "../../components/ui";
@@ -17,20 +8,20 @@ import { Button, Badge } from "../../components/ui";
 const faqs = [
   {
     q: "How does the live demo work?",
-    a: "Clicking Try the live demo signs you into an isolated sample athlete session populated with six weeks of realistic gym workouts, runs, and body metrics. Any sets or runs you log in demo mode stay inside your browser session and never alter other visitors' data."
+    a: "Clicking Try the live demo signs you into an isolated sample athlete session populated with six weeks of realistic gym workouts, runs, and body metrics. Any sets or runs you log in demo mode stay inside your browser session and never alter other visitors' data.",
   },
   {
     q: "How accurate is browser GPS run tracking?",
-    a: "FitTrack filters out GPS points with accuracy worse than 30 metres and discards speed spikes above 34 km/h before computing Haversine distance. Because mobile browsers pause background tabs when a screen locks, FitTrack requests a Screen Wake Lock during active runs; for multi-hour runs with a locked screen in your pocket, use a dedicated GPS watch or mobile app."
+    a: "FitTrack filters out GPS points with accuracy worse than 30 metres and discards speed spikes above 34 km/h before computing Haversine distance. Because mobile browsers pause background tabs when a screen locks, FitTrack requests a Screen Wake Lock during active runs; for multi-hour runs with a locked screen in your pocket, use a dedicated GPS watch or mobile app.",
   },
   {
     q: "How are estimated one-rep max (e1RM) and personal records computed?",
-    a: "Estimated 1RM uses the Epley formula: weight × (1 + reps / 30), returning exact weight for single-rep sets. Whenever a completed working set exceeds your previous best weight, reps at that load, or estimated 1RM, FitTrack flags it with a PR badge."
+    a: "Estimated 1RM uses the Epley formula: weight × (1 + reps / 30), returning exact weight for single-rep sets. Whenever a completed working set exceeds your previous best weight, reps at that load, or estimated 1RM, FitTrack flags it with a PR badge.",
   },
   {
     q: "Can I export my workouts and GPS routes?",
-    a: "Yes. You can download your workouts and runs as CSV, JSON, or GPX files from Progress and Profile at any time."
-  }
+    a: "Yes. You can download your workouts and runs as CSV, JSON, or GPX files from Progress and Profile at any time.",
+  },
 ];
 
 export const Landing: React.FC = () => {
@@ -58,10 +49,19 @@ export const Landing: React.FC = () => {
             <Logo size="md" showText />
           </Link>
 
-          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--text-secondary)]">
-            <a href="#features" className="hover:text-[var(--text-primary)]">Features</a>
-            <a href="#how-it-works" className="hover:text-[var(--text-primary)]">How it works</a>
-            <a href="#faq" className="hover:text-[var(--text-primary)]">FAQ</a>
+          <nav
+            aria-label="Landing navigation"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--text-secondary)]"
+          >
+            <a href="#features" className="hover:text-[var(--text-primary)]">
+              Features
+            </a>
+            <a href="#how-it-works" className="hover:text-[var(--text-primary)]">
+              How it works
+            </a>
+            <a href="#faq" className="hover:text-[var(--text-primary)]">
+              FAQ
+            </a>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -84,17 +84,24 @@ export const Landing: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>Strength</Badge>
-                <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>GPS Running</Badge>
-                <Badge variant="default" icon={<TrendingUp size={12} strokeWidth={1.5} />}>Analytics</Badge>
+                <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>
+                  Strength
+                </Badge>
+                <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>
+                  GPS Running
+                </Badge>
+                <Badge variant="default" icon={<TrendingUp size={12} strokeWidth={1.5} />}>
+                  Field tests
+                </Badge>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] text-[var(--text-primary)]">
-                Train Smarter. Run Stronger.
+                Train Smarter. Run Stronger. Perform Better.
               </h1>
 
               <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed max-w-xl">
-                Log gym workouts with automatic rest timers and estimated 1RM tracking, record outdoor runs with GPS splits, and review your progress in one dashboard.
+                Plan your training week, log every set, and track GPS splits. Test your speed and endurance with
+                sprint timing, beep tests and Yo-Yo drills.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -121,7 +128,9 @@ export const Landing: React.FC = () => {
               <div className="relative bg-[var(--bg-surface)] border border-[var(--border-hover)] rounded-[16px] p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-3">
                   <div>
-                    <div className="text-xs font-medium text-[var(--text-secondary)]">Weekly Training Summary</div>
+                    <div className="text-xs font-medium text-[var(--text-secondary)]">
+                      Weekly Training Summary
+                    </div>
                     <div className="text-sm font-semibold text-[var(--text-primary)]">Alex Mercer · Week 49</div>
                   </div>
                   <Badge variant="accent">4 day streak</Badge>
@@ -130,17 +139,23 @@ export const Landing: React.FC = () => {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="bg-[var(--bg-base)] border border-[var(--border-default)] rounded-[12px] p-3">
                     <div className="text-xs text-[var(--text-secondary)]">Lifted Volume</div>
-                    <div className="text-2xl font-bold font-metric tabular text-[var(--gym-text)] mt-1">18,420 kg</div>
+                    <div className="text-2xl font-bold font-metric tabular text-[var(--gym-text)] mt-1">
+                      18,420 kg
+                    </div>
                     <div className="text-[11px] text-[var(--status-success)] tabular mt-0.5">+6.8% vs prev</div>
                   </div>
                   <div className="bg-[var(--bg-base)] border border-[var(--border-default)] rounded-[12px] p-3">
                     <div className="text-xs text-[var(--text-secondary)]">Run Distance</div>
-                    <div className="text-2xl font-bold font-metric tabular text-[var(--run-text)] mt-1">24.6 km</div>
+                    <div className="text-2xl font-bold font-metric tabular text-[var(--run-text)] mt-1">
+                      24.6 km
+                    </div>
                     <div className="text-[11px] text-[var(--status-success)] tabular mt-0.5">+3.1 km</div>
                   </div>
                   <div className="bg-[var(--bg-base)] border border-[var(--border-default)] rounded-[12px] p-3">
                     <div className="text-xs text-[var(--text-secondary)]">Avg Pace</div>
-                    <div className="text-2xl font-bold font-metric tabular text-[var(--text-primary)] mt-1">5:04 /km</div>
+                    <div className="text-2xl font-bold font-metric tabular text-[var(--text-primary)] mt-1">
+                      5:04 /km
+                    </div>
                     <div className="text-[11px] text-[var(--text-secondary)] tabular mt-0.5">3 runs</div>
                   </div>
                 </div>
@@ -184,17 +199,23 @@ export const Landing: React.FC = () => {
         </section>
 
         {/* Three Alternating Feature Rows */}
-        <section id="features" className="border-t border-[var(--border-default)] bg-[var(--bg-surface)]/40 py-16">
+        <section
+          id="features"
+          className="border-t border-[var(--border-default)] bg-[var(--bg-surface)]/40 py-16"
+        >
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
             {/* Row 1: Gym */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-5 space-y-4">
-                <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>Gym Logging</Badge>
+                <Badge variant="gym" icon={<Dumbbell size={12} strokeWidth={1.5} />}>
+                  Gym Logging
+                </Badge>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   Structured sets, automatic rest clocks, and PR detection.
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  Start from an empty session or a saved routine, compare every set against your previous weight and reps, and never lose an active workout on page reload.
+                  Start from an empty session or a saved routine, compare every set against your previous weight
+                  and reps, and never lose an active workout on page reload.
                 </p>
                 <ul className="space-y-2 text-sm text-[var(--text-primary)]">
                   <li className="flex items-center gap-2.5">
@@ -228,9 +249,12 @@ export const Landing: React.FC = () => {
                   {[
                     { set: 1, prev: "102.5 × 5", kg: "105", reps: "5", pr: false },
                     { set: 2, prev: "107.5 × 5", kg: "110", reps: "5", pr: false },
-                    { set: 3, prev: "110 × 4", kg: "112.5", reps: "5", pr: true }
+                    { set: 3, prev: "110 × 4", kg: "112.5", reps: "5", pr: true },
                   ].map((r) => (
-                    <div key={r.set} className="grid grid-cols-5 px-3 py-2.5 text-sm tabular items-center border-b border-[var(--border-default)] last:border-b-0">
+                    <div
+                      key={r.set}
+                      className="grid grid-cols-5 px-3 py-2.5 text-sm tabular items-center border-b border-[var(--border-default)] last:border-b-0"
+                    >
                       <span className="font-medium">{r.set}</span>
                       <span className="text-xs text-[var(--text-secondary)]">{r.prev}</span>
                       <span>{r.kg}</span>
@@ -274,9 +298,12 @@ export const Landing: React.FC = () => {
                     { km: "km 2", pace: "5:08" },
                     { km: "km 3", pace: "5:02" },
                     { km: "km 4", pace: "4:56" },
-                    { km: "km 5", pace: "4:49" }
+                    { km: "km 5", pace: "4:49" },
                   ].map((s) => (
-                    <div key={s.km} className="p-2 rounded-[8px] bg-[var(--bg-raised)] border border-[var(--border-default)]">
+                    <div
+                      key={s.km}
+                      className="p-2 rounded-[8px] bg-[var(--bg-raised)] border border-[var(--border-default)]"
+                    >
                       <div className="text-[var(--text-tertiary)]">{s.km}</div>
                       <div className="font-semibold mt-0.5">{s.pace}</div>
                     </div>
@@ -285,12 +312,15 @@ export const Landing: React.FC = () => {
               </div>
 
               <div className="lg:col-span-5 lg:order-2 order-1 space-y-4">
-                <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>GPS Running</Badge>
+                <Badge variant="run" icon={<Footprints size={12} strokeWidth={1.5} />}>
+                  GPS Running
+                </Badge>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   Live route tracking, accuracy filtering, and kilometre splits.
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  Filter noisy GPS jumps over 30 m accuracy, calculate Haversine distance, keep your screen awake during runs, and inspect per-kilometre pace curves afterward.
+                  Filter noisy GPS jumps over 30 m accuracy, calculate Haversine distance, keep your screen awake
+                  during runs, and inspect per-kilometre pace curves afterward.
                 </p>
                 <ul className="space-y-2 text-sm text-[var(--text-primary)]">
                   <li className="flex items-center gap-2.5">
@@ -312,12 +342,15 @@ export const Landing: React.FC = () => {
             {/* Row 3: Analytics */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-5 space-y-4">
-                <Badge variant="accent" icon={<TrendingUp size={12} strokeWidth={1.5} />}>Progress Analytics</Badge>
+                <Badge variant="accent" icon={<TrendingUp size={12} strokeWidth={1.5} />}>
+                  Progress Analytics
+                </Badge>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   Strength and endurance metrics side by side.
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  Track estimated 1RM progression, weekly tonnage by muscle group, running personal bests from 1 km to 10 km, and body weight against your target.
+                  Track estimated 1RM progression, weekly tonnage by muscle group, running personal bests from 1
+                  km to half marathon, and body weight against your target.
                 </p>
                 <ul className="space-y-2 text-sm text-[var(--text-primary)]">
                   <li className="flex items-center gap-2.5">
@@ -348,7 +381,9 @@ export const Landing: React.FC = () => {
                   </div>
                   <div className="p-3 rounded-[8px] bg-[var(--bg-base)] border border-[var(--border-default)] flex items-center justify-between">
                     <span>Body weight trend</span>
-                    <span className="font-semibold tabular text-[var(--status-success)]">74.2 kg (Goal: 72.0 kg)</span>
+                    <span className="font-semibold tabular text-[var(--status-success)]">
+                      74.2 kg (Goal: 72.0 kg)
+                    </span>
                   </div>
                 </div>
               </div>
@@ -370,18 +405,18 @@ export const Landing: React.FC = () => {
                 {
                   step: "01",
                   title: "Pick a routine or start a run",
-                  body: "Launch an empty workout, a saved gym template, or an outdoor GPS run in two taps."
+                  body: "Launch an empty workout, a saved gym template, or an outdoor GPS run in two taps.",
                 },
                 {
                   step: "02",
                   title: "Log every set and split",
-                  body: "Check off sets to start your rest timer automatically, or keep your screen awake while GPS logs splits."
+                  body: "Check off sets to start your rest timer automatically, or keep your screen awake while GPS logs splits.",
                 },
                 {
                   step: "03",
                   title: "Review trends and export",
-                  body: "Inspect estimated 1RM curves, weekly volume, pace trends, and personal records across any time range."
-                }
+                  body: "Inspect estimated 1RM curves, weekly volume, pace trends, and personal records across any time range.",
+                },
               ].map((item) => (
                 <div
                   key={item.step}
@@ -397,7 +432,10 @@ export const Landing: React.FC = () => {
         </section>
 
         {/* FAQ Accordion */}
-        <section id="faq" className="border-t border-[var(--border-default)] max-w-6xl mx-auto px-4 sm:px-6 py-16">
+        <section
+          id="faq"
+          className="border-t border-[var(--border-default)] max-w-6xl mx-auto px-4 sm:px-6 py-16"
+        >
           <div className="max-w-3xl space-y-6">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Frequently asked questions</h2>
             <div className="divide-y divide-[var(--border-default)] border border-[var(--border-default)] rounded-[12px] bg-[var(--bg-surface)] overflow-hidden">
@@ -438,12 +476,18 @@ export const Landing: React.FC = () => {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-3">
             <Logo size="sm" showText />
-            <span>Train Smarter. Run Stronger.</span>
+            <span>Train Smarter. Run Stronger. Perform Better.</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
-            <Link to="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
-            <Link to="/design-system" className="hover:text-[var(--text-primary)]">Design System</Link>
+            <Link to="/privacy" className="hover:text-[var(--text-primary)]">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-[var(--text-primary)]">
+              Terms
+            </Link>
+            <Link to="/design-system" className="hover:text-[var(--text-primary)]">
+              Design System
+            </Link>
             <a href="mailto:support@fittrack.app" className="hover:text-[var(--text-primary)]">
               support@fittrack.app
             </a>

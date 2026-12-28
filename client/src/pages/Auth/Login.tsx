@@ -1,3 +1,4 @@
+import { CloudStatus } from "./CloudStatus";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ArrowRight, AlertCircle, Dumbbell, Footprints, Play } from "lucide-react";
@@ -60,7 +61,10 @@ export const Login: React.FC = () => {
           <Link to="/" aria-label="FitTrack Home">
             <Logo size="md" showText />
           </Link>
-          <Link to="/register" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          <Link
+            to="/register"
+            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
             Create account
           </Link>
         </div>
@@ -76,9 +80,7 @@ export const Login: React.FC = () => {
           {user && (
             <div className="p-3 rounded-[12px] bg-[var(--bg-surface)] border border-[var(--border-default)] flex items-center justify-between gap-3 text-xs">
               <div>
-                <div className="text-[var(--text-secondary)]">
-                  Signed in {isDemo ? "(Demo)" : ""} as
-                </div>
+                <div className="text-[var(--text-secondary)]">Signed in {isDemo ? "(Demo)" : ""} as</div>
                 <div className="font-semibold text-[var(--text-primary)]">{user.name}</div>
               </div>
               <div className="flex items-center gap-2">
@@ -95,6 +97,7 @@ export const Login: React.FC = () => {
             </div>
           )}
 
+          <CloudStatus login />
           {error && (
             <div
               role="alert"
@@ -124,7 +127,10 @@ export const Login: React.FC = () => {
                 <label htmlFor="login-password" className="text-xs font-medium text-[var(--text-secondary)]">
                   Password
                 </label>
-                <Link to="/forgot-password" className="text-xs font-medium text-[var(--accent-text)] hover:underline">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-[var(--accent-text)] hover:underline"
+                >
                   Forgot password?
                 </Link>
               </div>
@@ -164,6 +170,9 @@ export const Login: React.FC = () => {
             </Button>
           </form>
 
+          <Link className="ft-link block text-center" to="/forgot-password?mode=login">
+            Sign in with an email code
+          </Link>
           <div className="relative py-2">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-[var(--border-default)]" />
@@ -196,8 +205,12 @@ export const Login: React.FC = () => {
         <div className="text-xs text-[var(--text-tertiary)] flex items-center justify-between">
           <span>FitTrack</span>
           <div className="flex gap-4">
-            <Link to="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
-            <Link to="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
+            <Link to="/privacy" className="hover:text-[var(--text-primary)]">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-[var(--text-primary)]">
+              Terms
+            </Link>
           </div>
         </div>
       </div>
@@ -209,7 +222,8 @@ export const Login: React.FC = () => {
             <Badge variant="accent">Pre-seeded Demo Available</Badge>
             <h2 className="text-2xl font-bold tracking-tight">One place for strength and endurance.</h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Log sets against previous bests, track outdoor runs with split tables, and inspect weekly progression without clutter.
+              Log sets against previous bests, track outdoor runs with split tables, and inspect weekly
+              progression without clutter.
             </p>
           </div>
 

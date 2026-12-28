@@ -3,23 +3,27 @@ import { prisma } from "../config/prisma.js";
 import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 import { calculateActivityStreak } from "../utils/streak.js";
 
-export async function getProgressSummary(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function getProgressSummary(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const userId = req.userId!;
 
     const [workoutSessions, runs, yoyoTests] = await Promise.all([
       prisma.workoutSession.findMany({
         where: { userId },
-        select: { startedAt: true, durationSeconds: true, caloriesBurned: true, exercisesCompletedCount: true }
+        select: { startedAt: true, durationSeconds: true, caloriesBurned: true, exercisesCompletedCount: true },
       }),
       prisma.run.findMany({
-        where: { userId },
-        select: { startedAt: true, durationSeconds: true, distanceKm: true, caloriesBurned: true, avgPace: true }
+        where: { userId, simulated: false },
+        select: { startedAt: true, durationSeconds: true, distanceKm: true, caloriesBurned: true, avgPace: true },
       }),
       prisma.yoYoTest.findMany({
         where: { userId },
-        orderBy: { completedAt: "asc" }
-      })
+        orderBy: { completedAt: "asc" },
+      }),
     ]);
 
     const totalWorkouts = workoutSessions.length;
@@ -42,7 +46,7 @@ export async function getProgressSummary(req: AuthenticatedRequest, res: Respons
     const allActivityDates = [
       ...workoutSessions.map((w) => w.startedAt),
       ...runs.map((r) => r.startedAt),
-      ...yoyoTests.map((y) => y.completedAt)
+      ...yoyoTests.map((y) => y.completedAt),
     ];
 
     const currentStreak = calculateActivityStreak(allActivityDates);
@@ -69,7 +73,7 @@ export async function getProgressSummary(req: AuthenticatedRequest, res: Respons
         distance: latest.distance,
         duration: latest.duration,
         calories: latest.calories,
-        completedAt: latest.completedAt
+        completedAt: latest.completedAt,
       };
     }
 
@@ -79,7 +83,7 @@ export async function getProgressSummary(req: AuthenticatedRequest, res: Respons
       level: `Level ${t.finalLevel}.${t.finalShuttle}`,
       distance: t.distance,
       speed: t.finalSpeed,
-      date: t.completedAt.toISOString().split("T")[0]
+      date: t.completedAt.toISOString().split("T")[0],
     }));
 
     res.json({
@@ -97,27 +101,33 @@ export async function getProgressSummary(req: AuthenticatedRequest, res: Respons
           bestDistance: bestYoYoDistance,
           latestTest: latestYoYoTest,
           chartData: yoyoChartData,
-          history: yoyoTests.map((t) => ({
-            id: t.id,
-            testType: t.testType,
-            level: `Level ${t.finalLevel}.${t.finalShuttle}`,
-            finalLevel: t.finalLevel,
-            finalShuttle: t.finalShuttle,
-            finalSpeed: t.finalSpeed,
-            distance: t.distance,
-            duration: t.duration,
-            calories: t.calories,
-            completedAt: t.completedAt
-          })).reverse()
-        }
-      }
+          history: yoyoTests
+            .map((t) => ({
+              id: t.id,
+              testType: t.testType,
+              level: `Level ${t.finalLevel}.${t.finalShuttle}`,
+              finalLevel: t.finalLevel,
+              finalShuttle: t.finalShuttle,
+              finalSpeed: t.finalSpeed,
+              distance: t.distance,
+              duration: t.duration,
+              calories: t.calories,
+              completedAt: t.completedAt,
+            }))
+            .reverse(),
+        },
+      },
     });
   } catch (error) {
     next(error);
   }
 }
 
-export async function getProgressAnalytics(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export async function getProgressAnalytics(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const userId = req.userId!;
     const timeframe = (req.query.timeframe as string) || "7d"; // 7d, 30d, 90d
@@ -134,29 +144,32 @@ export async function getProgressAnalytics(req: AuthenticatedRequest, res: Respo
       prisma.workoutSession.findMany({
         where: {
           userId,
-          startedAt: { gte: startDate }
+          startedAt: { gte: startDate },
         },
-        orderBy: { startedAt: "asc" }
+        orderBy: { startedAt: "asc" },
       }),
       prisma.run.findMany({
         where: {
           userId,
-          startedAt: { gte: startDate }
+          startedAt: { gte: startDate },
         },
-        orderBy: { startedAt: "asc" }
-      })
+        orderBy: { startedAt: "asc" },
+      }),
     ]);
 
     // Build day map for the entire range
-    const chartMap = new Map<string, {
-      date: string;
-      displayDate: string;
-      workoutMinutes: number;
-      runDistance: number;
-      calories: number;
-      workoutsCount: number;
-      runsCount: number;
-    }>();
+    const chartMap = new Map<
+      string,
+      {
+        date: string;
+        displayDate: string;
+        workoutMinutes: number;
+        runDistance: number;
+        calories: number;
+        workoutsCount: number;
+        runsCount: number;
+      }
+    >();
 
     for (let i = 0; i < daysCount; i++) {
       const d = new Date(startDate);
@@ -171,7 +184,7 @@ export async function getProgressAnalytics(req: AuthenticatedRequest, res: Respo
         runDistance: 0,
         calories: 0,
         workoutsCount: 0,
-        runsCount: 0
+        runsCount: 0,
       });
     }
 
@@ -200,7 +213,7 @@ export async function getProgressAnalytics(req: AuthenticatedRequest, res: Respo
     res.json({
       success: true,
       timeframe,
-      data: chartData
+      data: chartData,
     });
   } catch (error) {
     next(error);

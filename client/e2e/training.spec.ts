@@ -1,0 +1,20 @@
+import { test, expect } from "@playwright/test";
+test("coach records two finish times and compares athletes", async ({ page }) => {
+  await page.route("**/api/auth/me", (route) => route.fulfill({ status: 401, json: { message: "Sign in" } }));
+  await page.goto("/login");
+  await page.getByText("Try demo account").click();
+  await expect(page.getByText("Plan week")).toBeVisible();
+  await page.goto("/running");
+  await page.getByText("Field tests", { exact: true }).click();
+  await page.getByLabel("Test protocol").selectOption("Sprint");
+  await page.getByPlaceholder("Alex, Sam, Jo").fill("Ari, Sam");
+  await page.getByText("Start test").click();
+  await page.getByText("Finish · Ari").click();
+  await page.getByText("Finish · Sam").click();
+  await expect(page.getByText(/Ari · 20 m/)).toBeVisible();
+  await expect(page.getByText(/Sam · 20 m/)).toBeVisible();
+  await page.reload();
+  await page.getByText("Field tests", { exact: true }).click();
+  await page.getByLabel("Test protocol").selectOption("Sprint");
+  await expect(page.getByText(/Sam · 20 m/)).toBeVisible();
+});

@@ -1,17 +1,8 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { SetTools } from "./SetTools";
+import { useDraft } from "../../utils/useDraft";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowUp,
-  ArrowDown,
-  Check,
-  Plus,
-  Trash2,
-  Timer,
-  Award,
-  Search,
-  Save
-} from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, Check, Plus, Trash2, Timer, Award, Search, Save } from "lucide-react";
 import { workoutService, exerciseService } from "../../services/workoutService";
 import { Exercise, WorkoutSession, WorkoutSet } from "../../types";
 import { useAuth } from "../../context/AuthContext";
@@ -23,19 +14,17 @@ import {
   loadActiveWorkoutDraft,
   loadRoutines,
   saveActiveWorkoutDraft,
-  saveRoutines
+  saveRoutines,
 } from "../../services/localStore";
-import {
-  calculateVolume,
-  convertWeight,
-  epley1RM,
-  toKg
-} from "../../utils/metrics";
+import { calculateVolume, convertWeight, epley1RM, toKg } from "../../utils/metrics";
 import { formatDuration } from "../../utils/formatters";
 import { playRestTimerBeep } from "../../utils/audio";
 import { Button, Input, Badge, Sheet, EmptyState } from "../../components/ui";
 
 interface SetRow {
+  setType?: WorkoutSet["setType"];
+  effort?: number;
+  repsInReserve?: number;
   setNumber: number;
   weightKg: number;
   reps: number;
@@ -77,7 +66,12 @@ export const WorkoutMode: React.FC = () => {
   const previousBestMap = useMemo(() => {
     const map = new Map<
       string,
-      { lastSets: Array<{ weightKg: number; reps: number }>; bestWeight: number; bestReps: number; bestE1rm: number }
+      {
+        lastSets: Array<{ weightKg: number; reps: number }>;
+        bestWeight: number;
+        bestReps: number;
+        bestE1rm: number;
+      }
     >();
     // history is newest first
     for (const session of history) {
@@ -87,7 +81,7 @@ export const WorkoutMode: React.FC = () => {
           lastSets: [],
           bestWeight: 0,
           bestReps: 0,
-          bestE1rm: 0
+          bestE1rm: 0,
         };
         const est = epley1RM(s.weightKg, s.reps);
         if (s.weightKg > entry.bestWeight) entry.bestWeight = s.weightKg;
@@ -117,7 +111,7 @@ export const WorkoutMode: React.FC = () => {
       try {
         const [exCatalog, hist] = await Promise.all([
           exerciseService.getExercises(),
-          workoutService.getHistory()
+          workoutService.getHistory(),
         ]);
         if (!mounted) return;
         setAllExercises(exCatalog);
@@ -141,11 +135,11 @@ export const WorkoutMode: React.FC = () => {
               exercise: ex,
               sets: Array.from({ length: ex.sets || 3 }, (_, i) => ({
                 setNumber: i + 1,
-                weightKg: 40,
+                weightKg: 0,
                 reps: 10,
-                completed: false
-              }))
-            }
+                completed: false,
+              })),
+            },
           ]);
           return;
         }
@@ -169,10 +163,10 @@ export const WorkoutMode: React.FC = () => {
                 exercise: ex,
                 sets: Array.from({ length: found.defaultSets || 3 }, (_, i) => ({
                   setNumber: i + 1,
-                  weightKg: 50,
+                  weightKg: 0,
                   reps: 8,
-                  completed: false
-                }))
+                  completed: false,
+                })),
               }));
             setBlocks(loadedBlocks);
             return;
@@ -188,10 +182,10 @@ export const WorkoutMode: React.FC = () => {
               exercise: pe.exercise,
               sets: Array.from({ length: pe.targetSets || 3 }, (_, i) => ({
                 setNumber: i + 1,
-                weightKg: 50,
+                weightKg: 0,
                 reps: parseInt(pe.targetReps.split("-")[0], 10) || 8,
-                completed: false
-              }))
+                completed: false,
+              })),
             }))
           );
         }
@@ -235,46 +229,37 @@ export const WorkoutMode: React.FC = () => {
     return () => clearInterval(t);
   }, [isResting, restSecondsLeft, showToast]);
 
-  // Crash-safe IndexedDB autosave
-  useEffect(() => {
-    if (summaryOpen || (blocks.length === 0 && elapsedSeconds < 5)) return;
-    const timer = setTimeout(() => {
-      saveActiveWorkoutDraft({
-        planId: planId || "empty",
-        title: workoutTitle,
-        startedAt: Date.now() - elapsedSeconds * 1000,
-        elapsedSeconds,
-        exercises: blocks,
-        updatedAt: Date.now()
-      });
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [blocks, elapsedSeconds, workoutTitle, planId, summaryOpen]);
+  useDraft(
+    !summaryOpen && !saving && blocks.length > 0,
+    { planId: planId || "empty", title: workoutTitle, elapsedSeconds, exercises: blocks },
+    saveActiveWorkoutDraft
+  );
 
-  const isSetPR = (exerciseId: string, set: SetRow): boolean => {
-    if (!set.completed || set.weightKg <= 0 || set.reps <= 0) return false;
-    const hist = previousBestMap.get(exerciseId);
-    if (!hist) return false; // only flag PR when beating an existing record
-    const est = epley1RM(set.weightKg, set.reps);
-    return est > hist.bestE1rm || set.weightKg > hist.bestWeight;
-  };
+  const isSetPR = useCallback(
+    (exerciseId: string, set: SetRow): boolean => {
+      if (!set.completed || set.weightKg <= 0 || set.reps <= 0) return false;
+      const hist = previousBestMap.get(exerciseId);
+      if (!hist) return false; // only flag PR when beating an existing record
+      const est = epley1RM(set.weightKg, set.reps);
+      return est > hist.bestE1rm || set.weightKg > hist.bestWeight;
+    },
+    [previousBestMap]
+  );
 
   const toggleSetCompleted = (blockIdx: number, setIdx: number) => {
+    const block = blocks[blockIdx];
+    const set = block.sets[setIdx];
+    if (!set.completed) {
+      const standard = !set.setType || set.setType === "standard";
+      setIsResting(standard);
+      setRestSecondsLeft(standard ? block.exercise.restSeconds || 90 : 0);
+    }
     setBlocks((prev) =>
-      prev.map((blk, bIdx) => {
-        if (bIdx !== blockIdx) return blk;
-        const nextSets = blk.sets.map((s, sIdx) => {
-          if (sIdx !== setIdx) return s;
-          const nextCompleted = !s.completed;
-          if (nextCompleted) {
-            const restDur = blk.exercise.restSeconds || 90;
-            setRestSecondsLeft(restDur);
-            setIsResting(true);
-          }
-          return { ...s, completed: nextCompleted };
-        });
-        return { ...blk, sets: nextSets };
-      })
+      prev.map((b, i) =>
+        i !== blockIdx
+          ? b
+          : { ...b, sets: b.sets.map((s, j) => (j === setIdx ? { ...s, completed: !s.completed } : s)) }
+      )
     );
   };
 
@@ -287,9 +272,7 @@ export const WorkoutMode: React.FC = () => {
           ? blk
           : {
               ...blk,
-              sets: blk.sets.map((s, sIdx) =>
-                sIdx === setIdx ? { ...s, [field]: storedKg } : s
-              )
+              sets: blk.sets.map((s, sIdx) => (sIdx === setIdx ? { ...s, [field]: storedKg } : s)),
             }
       )
     );
@@ -299,7 +282,7 @@ export const WorkoutMode: React.FC = () => {
     setBlocks((prev) =>
       prev.map((blk, bIdx) => {
         if (bIdx !== blockIdx) return blk;
-        const last = blk.sets[blk.sets.length - 1] || { weightKg: 40, reps: 8 };
+        const last = blk.sets[blk.sets.length - 1] || { weightKg: 0, reps: 8 };
         return {
           ...blk,
           sets: [
@@ -308,9 +291,9 @@ export const WorkoutMode: React.FC = () => {
               setNumber: blk.sets.length + 1,
               weightKg: last.weightKg,
               reps: last.reps,
-              completed: false
-            }
-          ]
+              completed: false,
+            },
+          ],
         };
       })
     );
@@ -320,9 +303,7 @@ export const WorkoutMode: React.FC = () => {
     setBlocks((prev) =>
       prev.map((blk, bIdx) => {
         if (bIdx !== blockIdx) return blk;
-        const filtered = blk.sets
-          .filter((_, idx) => idx !== setIdx)
-          .map((s, i) => ({ ...s, setNumber: i + 1 }));
+        const filtered = blk.sets.filter((_, idx) => idx !== setIdx).map((s, i) => ({ ...s, setNumber: i + 1 }));
         return { ...blk, sets: filtered };
       })
     );
@@ -354,9 +335,9 @@ export const WorkoutMode: React.FC = () => {
         sets: [
           { setNumber: 1, weightKg: defaultKg, reps: defaultReps, completed: false },
           { setNumber: 2, weightKg: defaultKg, reps: defaultReps, completed: false },
-          { setNumber: 3, weightKg: defaultKg, reps: defaultReps, completed: false }
-        ]
-      }
+          { setNumber: 3, weightKg: defaultKg, reps: defaultReps, completed: false },
+        ],
+      },
     ]);
     setAddExOpen(false);
     setExSearch("");
@@ -372,27 +353,24 @@ export const WorkoutMode: React.FC = () => {
             isPr: isSetPR(blk.exercise.id, s),
             set: {
               exerciseId: blk.exercise.id,
-              setNumber: s.setNumber,
+              ...s,
               weightKg: s.weightKg,
               reps: s.reps,
               completed: true,
               exercise: {
                 name: blk.exercise.name,
                 category: blk.exercise.category,
-                muscleGroup: blk.exercise.muscleGroup
-              }
-            }
+                muscleGroup: blk.exercise.muscleGroup,
+              },
+            },
           });
         }
       }
     }
     return rows;
-  }, [blocks, previousBestMap]);
+  }, [blocks, isSetPR]);
 
-  const totalVolumeKg = useMemo(
-    () => calculateVolume(completedSetsAll.map((r) => r.set)),
-    [completedSetsAll]
-  );
+  const totalVolumeKg = useMemo(() => calculateVolume(completedSetsAll.map((r) => r.set)), [completedSetsAll]);
 
   const prCount = completedSetsAll.filter((r) => r.isPr).length;
 
@@ -404,19 +382,20 @@ export const WorkoutMode: React.FC = () => {
     setSaving(true);
     try {
       const userWeight = user?.profile?.weight || 74;
-      const estimatedCalories = Math.max(40, Math.round((elapsedSeconds / 60) * (userWeight * 0.085)));
-      await workoutService.saveSession({
-        workoutPlanId: planId && !planId.startsWith("routine-") && planId !== "empty" ? planId : null,
+      const estimatedCalories = Math.max(0, Math.round((elapsedSeconds / 60) * (userWeight * 0.085)));
+      const saved = await workoutService.saveSession({
+        workoutPlanId:
+          planId && !planId.startsWith("routine-") && planId !== "empty" && planId !== "custom" ? planId : null,
         title: workoutTitle.trim() || "Workout Session",
-        durationSeconds: Math.max(60, elapsedSeconds),
+        durationSeconds: elapsedSeconds,
         caloriesBurned: estimatedCalories,
         exercisesCompletedCount: blocks.filter((b) => b.sets.some((s) => s.completed)).length,
-        sets: completedSetsAll.map((r) => r.set)
+        sets: completedSetsAll.map((r) => r.set),
       });
       await clearActiveWorkoutDraft();
       setIsResting(false);
       setSummaryOpen(true);
-      showToast("Workout saved.", "success");
+      showToast(saved.pending ? "Workout stored on device. Sync pending." : "Workout saved.", "success");
     } catch (err: any) {
       showToast(err?.message || "Could not save workout.", "error");
     } finally {
@@ -430,10 +409,12 @@ export const WorkoutMode: React.FC = () => {
     const created = {
       id: "rtn_" + Math.random().toString(36).substring(2, 9),
       name: workoutTitle.trim() || "Saved Routine",
-      focus: Array.from(new Set(blocks.map((b) => b.exercise.category))).slice(0, 3).join(" · "),
+      focus: Array.from(new Set(blocks.map((b) => b.exercise.category)))
+        .slice(0, 3)
+        .join(" · "),
       exerciseIds: blocks.map((b) => b.exercise.id),
       defaultSets: Math.max(1, blocks[0]?.sets.length || 3),
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
     };
     saveRoutines(isDemo, [created, ...existing]);
     setSavedRoutineDone(true);
@@ -463,7 +444,9 @@ export const WorkoutMode: React.FC = () => {
             <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)] tabular">
               <span>{formatDuration(elapsedSeconds)}</span>
               <span>{completedSetsAll.length} sets</span>
-              <span>{convertWeight(totalVolumeKg, units).toLocaleString()} {weightUnit}</span>
+              <span>
+                {convertWeight(totalVolumeKg, units).toLocaleString()} {weightUnit}
+              </span>
             </div>
           </div>
         </div>
@@ -556,9 +539,22 @@ export const WorkoutMode: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Sets Table */}
+                <SetTools
+                  exercise={blk.exercise}
+                  all={allExercises}
+                  rows={blk.sets}
+                  last={prevInfo?.lastSets ?? []}
+                  update={(sets) => setBlocks((old) => old.map((b, i) => (i === blockIdx ? { ...b, sets } : b)))}
+                  replace={(exercise) =>
+                    setBlocks((old) =>
+                      old.map((b, i) =>
+                        i === blockIdx ? { ...b, exercise, sets: b.sets.map((s) => ({ ...s, weightKg: 0 })) } : b
+                      )
+                    )
+                  }
+                />
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left">
+                  <table className="ft-sets w-full border-collapse text-left">
                     <thead>
                       <tr className="border-b border-[var(--border-default)] text-xs font-medium text-[var(--text-tertiary)]">
                         <th className="py-2 px-3 w-12">Set</th>
@@ -581,9 +577,7 @@ export const WorkoutMode: React.FC = () => {
                           >
                             <td className="py-2 px-3 text-sm font-semibold">{set.setNumber}</td>
                             <td className="py-2 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                              {prevSet
-                                ? `${convertWeight(prevSet.weightKg, units)} × ${prevSet.reps}`
-                                : "—"}
+                              {prevSet ? `${convertWeight(prevSet.weightKg, units)} × ${prevSet.reps}` : "—"}
                             </td>
                             <td className="py-2 px-3">
                               <input
@@ -727,9 +721,7 @@ export const WorkoutMode: React.FC = () => {
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
               <div className="text-xs text-[var(--text-secondary)]">Duration</div>
-              <div className="text-2xl font-bold font-metric tabular mt-1">
-                {formatDuration(Math.max(60, elapsedSeconds))}
-              </div>
+              <div className="text-2xl font-bold font-metric tabular mt-1">{formatDuration(elapsedSeconds)}</div>
             </div>
             <div className="p-3 rounded-[12px] bg-[var(--bg-base)] border border-[var(--border-default)]">
               <div className="text-xs text-[var(--text-secondary)]">Volume</div>

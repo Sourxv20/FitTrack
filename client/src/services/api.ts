@@ -1,128 +1,73 @@
-const getApiBaseUrl = () => {
-  let url = import.meta.env.VITE_API_URL;
-  if (url && typeof url === "string" && url.trim()) {
-    url = url.trim().replace(/\/+$/, "");
-    if (!url.endsWith("/api")) {
-      url = `${url}/api`;
-    }
-    return url;
-  }
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname &&
-    window.location.hostname !== "localhost" &&
-    window.location.hostname !== "127.0.0.1"
-  ) {
-    return "https://fittrack-backend-lqa6.onrender.com/api";
-  }
-  return "http://localhost:5000/api";
-};
-
-export const API_BASE_URL = getApiBaseUrl();
-
-interface RequestOptions extends RequestInit {
-  data?: any;
+import { QueryClient } from "@tanstack/react-query";
+export const cache = new QueryClient({
+  defaultOptions: { queries: { networkMode: "always", retry: false, staleTime: 15000 } },
+});
+export const API_BASE_URL = import.meta.env.PROD
+  ? "/api"
+  : import.meta.env.VITE_API_URL?.replace(/\/$/, "").replace(/(?:\/api)?$/, "/api") || "/api";
+let owner = "guest";
+export function scope() {
+  return owner;
 }
-
-export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-
-  const token = localStorage.getItem("fittrack_token");
-
-  const headers: Record<string, string> = {
+export function switchOwner(id: string) {
+  cache.clear();
+  owner = id;
+}
+export const scoped = (key: string) => "ft:" + owner + ":" + key;
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+export function transient(e: unknown) {
+  return e instanceof ApiError && (!e.status || e.status >= 500 || e.status === 429);
+}
+export function headers() {
+  return {
     "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>)
+    "X-FitTrack": "1",
+    ...(["guest", "demo"].includes(owner) ? {} : { "X-FitTrack-User": owner }),
   };
-
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  const config: RequestInit = {
-    ...options,
-    headers
-  };
-
-  if (options.data) {
-    config.body = JSON.stringify(options.data);
-  }
-
-  try {
-    const response = await fetch(url, config);
-
-    // If 401 Unauthorized, try refresh token or clear session
-    if (response.status === 401) {
-      const refreshToken = localStorage.getItem("fittrack_refresh_token");
-      if (refreshToken && !endpoint.includes("/auth/")) {
-        try {
-          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refreshToken })
-          });
-
-          if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            const newAccessToken = refreshData.data.accessToken;
-            localStorage.setItem("fittrack_token", newAccessToken);
-
-            // Retry original request with new token
-            headers["Authorization"] = `Bearer ${newAccessToken}`;
-            const retryRes = await fetch(url, { ...config, headers });
-            const retryData = await retryRes.json();
-            return retryData;
-          }
-        } catch {
-          // Refresh failed
-        }
-      }
-
-      // If unauthorized and no refresh worked, clear credentials
-      if (!endpoint.includes("/auth/login") && !endpoint.includes("/auth/register")) {
-        localStorage.removeItem("fittrack_token");
-        localStorage.removeItem("fittrack_refresh_token");
-        localStorage.removeItem("fittrack_user");
-        window.location.href = "/login";
-      }
-    }
-
-    let data: any;
-    const contentType = response.headers.get("content-type");
-    if (contentType && contentType.includes("application/json")) {
-      data = await response.json();
-    } else {
-      const text = await response.text();
-      try {
-        data = JSON.parse(text);
-      } catch {
-        if (contentType && contentType.includes("text/html")) {
-          throw new Error("Backend API not reachable (received HTML). Running in offline client mode.");
-        }
-        data = { message: text || `Request failed with status ${response.status}` };
-      }
-    }
-
-    if (!response.ok) {
-      throw new Error(data.message || `Request failed with status ${response.status}`);
-    }
-
-    return data;
-  } catch (error: any) {
-    if (error.name === "TypeError" && (error.message === "Failed to fetch" || error.message.includes("fetch"))) {
-      throw new Error("Unable to connect to the backend server. Please verify the server is running on port 5000.");
-    }
-    console.error(`API Error [${endpoint}]:`, error.message);
-    throw error;
-  }
 }
-
+export async function request<T>(endpoint: string, method = "GET", data?: unknown): Promise<T> {
+  const user = owner;
+  let response: Response;
+  try {
+    response = await fetch(API_BASE_URL + endpoint, {
+      credentials: "include",
+      method,
+      headers: headers(),
+      body: data === undefined ? undefined : JSON.stringify(data),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw new ApiError(0, "Connection interrupted. Try again when online.");
+  }
+  if (user !== owner) throw new ApiError(409, "Account changed");
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body) {
+    if (response.status === 401 && !endpoint.startsWith("/auth/"))
+      window.dispatchEvent(new Event("ft-expired"));
+    throw new ApiError(
+      response.ok ? 502 : response.status,
+      response.status >= 500
+        ? "Cloud service temporarily unavailable. Please try again later."
+        : body?.errors?.[0]?.message ||
+            body?.message ||
+            (response.status === 429 ? "Too many requests. Please wait." : "Server unavailable.")
+    );
+  }
+  if (method !== "GET") void cache.invalidateQueries();
+  return body;
+}
 export const api = {
-  get: <T>(endpoint: string, options?: RequestOptions) =>
-    request<T>(endpoint, { ...options, method: "GET" }),
-  post: <T>(endpoint: string, data?: any, options?: RequestOptions) =>
-    request<T>(endpoint, { ...options, method: "POST", data }),
-  put: <T>(endpoint: string, data?: any, options?: RequestOptions) =>
-    request<T>(endpoint, { ...options, method: "PUT", data }),
-  delete: <T>(endpoint: string, options?: RequestOptions) =>
-    request<T>(endpoint, { ...options, method: "DELETE" })
+  get: <T>(url: string) =>
+    url.startsWith("/auth/") || url === "/library"
+      ? request<T>(url)
+      : cache.fetchQuery<T>({ queryKey: [owner, url], queryFn: () => request<T>(url) }),
+  post: <T>(url: string, data?: unknown) => request<T>(url, "POST", data),
+  put: <T>(url: string, data?: unknown) => request<T>(url, "PUT", data),
+  delete: <T>(url: string) => request<T>(url, "DELETE"),
 };

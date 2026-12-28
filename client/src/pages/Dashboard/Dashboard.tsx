@@ -1,3 +1,4 @@
+import { TrainingPlan, localDay } from "./TrainingPlan";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Dumbbell, Footprints, Award, ArrowRight } from "lucide-react";
@@ -8,7 +9,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip as RechartsTooltip
+  Tooltip as RechartsTooltip,
 } from "recharts";
 import { workoutService, runService } from "../../services/workoutService";
 import { WorkoutSession, Run, RoutePoint } from "../../types";
@@ -20,7 +21,8 @@ import {
   convertDistance,
   convertWeight,
   epley1RM,
-  computeBestRunDistances
+  computeBestRunDistances,
+  formatPaceFromSec,
 } from "../../utils/metrics";
 import {
   Button,
@@ -35,7 +37,7 @@ import {
   Badge,
   SkeletonCard,
   EmptyState,
-  ErrorState
+  ErrorState,
 } from "../../components/ui";
 
 const MiniRouteSvg: React.FC<{ points?: RoutePoint[] }> = ({ points }) => {
@@ -66,7 +68,14 @@ const MiniRouteSvg: React.FC<{ points?: RoutePoint[] }> = ({ points }) => {
   return (
     <div className="w-10 h-10 rounded-[8px] bg-[var(--bg-raised)] border border-[var(--border-default)] flex items-center justify-center shrink-0">
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <path d={d} fill="none" stroke="var(--run)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d={d}
+          fill="none"
+          stroke="var(--run)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </div>
   );
@@ -86,12 +95,9 @@ export const Dashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [wList, rList] = await Promise.all([
-        workoutService.getHistory(),
-        runService.getRuns()
-      ]);
+      const [wList, rList] = await Promise.all([workoutService.getHistory(), runService.getRuns()]);
       setWorkouts(Array.isArray(wList) ? wList : []);
-      setRuns(Array.isArray(rList) ? rList : []);
+      setRuns(rList.filter((r) => !r.simulated && !r.notes?.includes("(simulated)")));
     } catch (err: any) {
       setError(err?.message || "Failed to load dashboard activity.");
     } finally {
@@ -103,26 +109,27 @@ export const Dashboard: React.FC = () => {
     loadData();
   }, [loadData]);
 
+  const [todayStamp] = useState(Date.now);
   const greetingText = useMemo(() => {
-    const hour = new Date().getHours();
+    const hour = new Date(todayStamp).getHours();
     const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
     const firstName = user?.name?.split(" ")[0] || "Athlete";
     return `${part}, ${firstName}`;
-  }, [user]);
+  }, [user, todayStamp]);
 
   const dateText = useMemo(
     () =>
-      new Date().toLocaleDateString("en-US", {
+      new Date(todayStamp).toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
-        day: "numeric"
+        day: "numeric",
       }),
-    []
+    [todayStamp]
   );
 
   // Weekly boundaries (last 7 days vs prior 7 days)
   const metrics = useMemo(() => {
-    const now = Date.now();
+    const now = todayStamp;
     const weekMs = 7 * 86400000;
     const isThisWeek = (iso: string) => now - new Date(iso).getTime() <= weekMs;
     const isLastWeek = (iso: string) => {
@@ -135,8 +142,8 @@ export const Dashboard: React.FC = () => {
     const curR = runs.filter((r) => isThisWeek(r.startedAt));
     const prevR = runs.filter((r) => isLastWeek(r.startedAt));
 
-    const curSessions = curW.length + curR.length;
-    const prevSessions = prevW.length + prevR.length;
+    const curSessions = curW.length;
+    const prevSessions = prevW.length;
 
     const curVolKg = curW.reduce((s, w) => s + calculateVolume(w.sets || []), 0);
     const prevVolKg = prevW.reduce((s, w) => s + calculateVolume(w.sets || []), 0);
@@ -145,14 +152,10 @@ export const Dashboard: React.FC = () => {
     const prevDistKm = prevR.reduce((s, r) => s + r.distanceKm, 0);
 
     const curMin = Math.round(
-      (curW.reduce((s, w) => s + w.durationSeconds, 0) +
-        curR.reduce((s, r) => s + r.durationSeconds, 0)) /
-        60
+      (curW.reduce((s, w) => s + w.durationSeconds, 0) + curR.reduce((s, r) => s + r.durationSeconds, 0)) / 60
     );
     const prevMin = Math.round(
-      (prevW.reduce((s, w) => s + w.durationSeconds, 0) +
-        prevR.reduce((s, r) => s + r.durationSeconds, 0)) /
-        60
+      (prevW.reduce((s, w) => s + w.durationSeconds, 0) + prevR.reduce((s, r) => s + r.durationSeconds, 0)) / 60
     );
 
     const diffLabel = (cur: number, prev: number, unitLabel = "") => {
@@ -163,7 +166,7 @@ export const Dashboard: React.FC = () => {
 
     // Weekly chart (Mon - Sun of current week)
     const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const today = new Date();
+    const today = new Date(todayStamp);
     const diffToMon = (today.getDay() === 0 ? -6 : 1) - today.getDay();
     const mon = new Date(today);
     mon.setDate(today.getDate() + diffToMon);
@@ -171,16 +174,15 @@ export const Dashboard: React.FC = () => {
     const chartData = dayNames.map((day, idx) => {
       const dt = new Date(mon);
       dt.setDate(mon.getDate() + idx);
-      const iso = dt.toISOString().slice(0, 10);
+      const iso = localDay(dt);
       const gymMin = Math.round(
         workouts
-          .filter((w) => w.startedAt.slice(0, 10) === iso)
+          .filter((w) => localDay(new Date(w.startedAt)) === iso)
           .reduce((s, w) => s + w.durationSeconds, 0) / 60
       );
       const runMin = Math.round(
-        runs
-          .filter((r) => r.startedAt.slice(0, 10) === iso)
-          .reduce((s, r) => s + r.durationSeconds, 0) / 60
+        runs.filter((r) => localDay(new Date(r.startedAt)) === iso).reduce((s, r) => s + r.durationSeconds, 0) /
+          60
       );
       return { day, gym: gymMin, run: runMin };
     });
@@ -188,26 +190,26 @@ export const Dashboard: React.FC = () => {
     // Heatmap & streak
     const dateCounts = new Map<string, { gymCount: number; runCount: number }>();
     for (const w of workouts) {
-      const d = w.startedAt.slice(0, 10);
+      const d = localDay(new Date(w.startedAt));
       const cur = dateCounts.get(d) || { gymCount: 0, runCount: 0 };
       dateCounts.set(d, { ...cur, gymCount: cur.gymCount + 1 });
     }
     for (const r of runs) {
-      const d = r.startedAt.slice(0, 10);
+      const d = localDay(new Date(r.startedAt));
       const cur = dateCounts.get(d) || { gymCount: 0, runCount: 0 };
       dateCounts.set(d, { ...cur, runCount: cur.runCount + 1 });
     }
     const heatmapDays = Array.from(dateCounts.entries()).map(([date, counts]) => ({
       date,
-      ...counts
+      ...counts,
     }));
 
     let streak = 0;
-    const cursor = new Date();
-    if (!dateCounts.has(cursor.toISOString().slice(0, 10))) {
+    const cursor = new Date(todayStamp);
+    if (!dateCounts.has(localDay(cursor))) {
       cursor.setDate(cursor.getDate() - 1);
     }
-    while (dateCounts.has(cursor.toISOString().slice(0, 10))) {
+    while (dateCounts.has(localDay(cursor))) {
       streak += 1;
       cursor.setDate(cursor.getDate() - 1);
     }
@@ -244,7 +246,7 @@ export const Dashboard: React.FC = () => {
           title: w.title,
           subtitle: `${muscles.length > 0 ? muscles.join(" · ") + " · " : ""}${topSet}`,
           trailingTop: `${convertWeight(calculateVolume(w.sets || []), units).toLocaleString()} ${weightUnit}`,
-          trailingBottom: `${Math.round(w.durationSeconds / 60)} min`
+          trailingBottom: `${Math.round(w.durationSeconds / 60)} min`,
         };
       }),
       ...runs.map((r) => ({
@@ -252,11 +254,11 @@ export const Dashboard: React.FC = () => {
         type: "run" as const,
         date: r.startedAt,
         title: `${convertDistance(r.distanceKm, units).toFixed(2)} ${distUnit} Run`,
-        subtitle: `${r.avgPace} · ${Math.round(r.durationSeconds / 60)} min`,
+        subtitle: `${formatPaceFromSec(r.durationSeconds / r.distanceKm, units)} · ${Math.round(r.durationSeconds / 60)} min`,
         trailingTop: `${convertDistance(r.distanceKm, units).toFixed(2)} ${distUnit}`,
-        trailingBottom: r.avgPace,
-        routePoints: r.routePoints
-      }))
+        trailingBottom: formatPaceFromSec(r.durationSeconds / r.distanceKm, units),
+        routePoints: r.routePoints,
+      })),
     ]
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 6);
@@ -277,9 +279,9 @@ export const Dashboard: React.FC = () => {
       streak,
       topLiftPrs,
       runBests,
-      recent
+      recent,
     };
-  }, [workouts, runs, units, weightUnit, distUnit]);
+  }, [workouts, runs, units, weightUnit, distUnit, todayStamp]);
 
   if (loading) {
     return (
@@ -329,7 +331,7 @@ export const Dashboard: React.FC = () => {
 
       {error && <ErrorState message={error} onRetry={loadData} />}
 
-      {/* Weekly Summary Tiles */}
+      <TrainingPlan />
       <section aria-label="Weekly summary" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
           label="Workouts (7d)"
@@ -401,9 +403,7 @@ export const Dashboard: React.FC = () => {
         <section className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-[12px] p-6 flex flex-col justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold">Weekly Targets</h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Edit targets anytime in Settings
-            </p>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">Edit targets anytime in Settings</p>
           </div>
           <div className="flex items-center justify-around py-2">
             <ProgressRing
@@ -507,13 +507,11 @@ export const Dashboard: React.FC = () => {
                 title={item.title}
                 subtitle={`${new Date(item.date).toLocaleDateString("en-US", {
                   month: "short",
-                  day: "numeric"
+                  day: "numeric",
                 })} · ${item.subtitle}`}
                 trailing={
                   <div className="flex flex-col items-end gap-1">
-                    <Badge variant={item.type === "workout" ? "gym" : "run"}>
-                      {item.trailingTop}
-                    </Badge>
+                    <Badge variant={item.type === "workout" ? "gym" : "run"}>{item.trailingTop}</Badge>
                     <span className="text-xs text-[var(--text-tertiary)] tabular">{item.trailingBottom}</span>
                   </div>
                 }

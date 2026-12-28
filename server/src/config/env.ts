@@ -1,12 +1,19 @@
-import dotenv from "dotenv";
-
-dotenv.config();
-
+import "dotenv/config";
+const hosted = process.env.RENDER === "true";
+const production = process.env.NODE_ENV === "production" || hosted;
+const liveSite = "https://fittrack-pied-five.vercel.app";
+const liveApi = process.env.RENDER_EXTERNAL_HOSTNAME === "fittrack-backend-lqa6.onrender.com";
+const origin = liveApi ? liveSite : process.env.CLIENT_URL;
+if (production && (!origin?.startsWith("https://") || !process.env.DATABASE_URL))
+  throw new Error("Set an HTTPS client origin and DATABASE_URL.");
+const mail = Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+const codes = !production || (mail && (process.env.OTP_SECRET?.length ?? 0) >= 32);
+if (!codes) console.warn("Email verification disabled until mail delivery and OTP_SECRET are configured.");
 export const env = {
-  PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
-  NODE_ENV: process.env.NODE_ENV || "development",
-  DATABASE_URL: process.env.DATABASE_URL || "postgresql://postgres@localhost:5433/fittrack?schema=public",
-  JWT_SECRET: process.env.JWT_SECRET || "fittrack_super_secure_jwt_secret_token_2026_key",
-  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || "fittrack_super_secure_jwt_refresh_token_2026_key",
-  CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173"
+  production,
+  hosted,
+  codes,
+  mail,
+  PORT: Number(process.env.PORT || 5000),
+  CLIENT_URL: new URL(origin || "http://localhost:5173").origin,
 };

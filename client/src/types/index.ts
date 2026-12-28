@@ -79,6 +79,9 @@ export interface WorkoutPlan {
 }
 
 export interface WorkoutSet {
+  setType?: "standard" | "drop" | "superset";
+  effort?: number;
+  repsInReserve?: number;
   id?: string;
   exerciseId: string;
   exercise?: { name: string; category: string; muscleGroup?: string };
@@ -89,6 +92,8 @@ export interface WorkoutSet {
 }
 
 export interface WorkoutSession {
+  clientId?: string;
+  pending?: boolean;
   id: string;
   userId: string;
   workoutPlanId?: string | null;
@@ -104,6 +109,9 @@ export interface WorkoutSession {
 }
 
 export interface RoutePoint {
+  altitude?: number | null;
+  segment?: number;
+  elapsedMs?: number | null;
   id?: string;
   latitude: number;
   longitude: number;
@@ -114,6 +122,12 @@ export interface RoutePoint {
 }
 
 export interface Run {
+  clientId?: string;
+  pending?: boolean;
+  bests?: Record<string, number>;
+  simulated?: boolean;
+  shoe?: string;
+  routeName?: string;
   id: string;
   userId: string;
   startedAt: string;
@@ -128,6 +142,8 @@ export interface Run {
 }
 
 export interface YoYoTest {
+  clientId?: string;
+  pending?: boolean;
   id: string;
   userId: string;
   testType: string;
