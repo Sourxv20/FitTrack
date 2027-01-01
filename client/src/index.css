@@ -82,6 +82,12 @@ button, a {
   background: rgba(148, 163, 184, 0.5);
 }
 
+/* Keep credits clear of the rounded map corners. */
+.leaflet-container .leaflet-control-attribution {
+  padding-right: 20px;
+  font-size: 10px;
+}
+
 /* Leaflet map styling */
 .leaflet-container {
   width: 100%;

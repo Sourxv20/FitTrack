@@ -1,3 +1,4 @@
+import { readFix, measureStep } from "../src/utils/gps.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -86,4 +87,28 @@ it("uses recorded times for unequal kilometre splits", () => {
     computeRunSplits(pts, 600, 2).map((s) => s.paceFormatted),
     ["4:00 /km", "6:00 /km"]
   );
+});
+
+describe("Live GPS", () => {
+  it("ignores stale, imprecise and invalid browser coordinates", () => {
+    const fix = (latitude = 28, accuracy = 6, timestamp = 20000) =>
+      readFix({ timestamp, coords: { latitude, longitude: 77, accuracy } } as GeolocationPosition, 20000);
+    assert.equal(fix(28, 31), null);
+    assert.equal(fix(28, 5, 9999), null);
+    assert.equal(fix(-95), null);
+    assert.equal(fix(12, NaN), null);
+    assert.equal(fix()?.accuracy, 6);
+  });
+
+  it("filters noise and jumps, retaining sub-5m strides and splitting pauses", () => {
+    const p = { latitude: 28, longitude: 77, timestamp: 10000, accuracy: 5, pointIndex: 0, segment: 1 };
+    const step = (delta: number, timestamp = 11000, segment = 1) =>
+      measureStep(p, { ...p, latitude: p.latitude + delta, timestamp, segment, pointIndex: 1 });
+    assert.equal(step(0.00001), 0);
+    assert.equal(step(0.0001), null);
+    assert.equal(step(0.00003, 9999), null);
+    assert.equal(step(0.05, 16000, 2), 0);
+    const meters = step(0.00003)!;
+    assert.ok(meters > 3.3 && meters < 3.4);
+  });
 });
