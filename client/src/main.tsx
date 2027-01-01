@@ -12,6 +12,7 @@ import App from "./App.tsx";
 import "./index.css";
 import "@fontsource/plus-jakarta-sans/latin-700.css";
 import "@fontsource/plus-jakarta-sans/latin-800.css";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "./classic.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

@@ -41,11 +41,11 @@ export const BottomNav: React.FC = () => {
                 {isActive && (
                   <motion.div
                     layoutId="mobileActiveGlow"
-                    className="absolute -inset-2 bg-gradient-to-r from-purple-600/30 via-fuchsia-600/30 to-pink-600/30 rounded-xl blur-sm"
+                    className="absolute -inset-2 bg-gradient-to-r from-orange-500/20 to-red-500/20 rounded-xl blur-sm"
                     transition={{ type: "spring", stiffness: 400, damping: 28 }}
                   />
                 )}
-                <div className={`transition-transform duration-200 ${isActive ? "scale-110 text-purple-300" : ""}`}>
+                <div className={`transition-transform duration-200 ${isActive ? "scale-110 text-[#ff7958]" : ""}`}>
                   {item.icon}
                 </div>
                 <span className="text-[10px] mt-1 tracking-tight font-medium">
@@ -54,7 +54,7 @@ export const BottomNav: React.FC = () => {
                 {isActive && (
                   <motion.div
                     layoutId="mobileActiveDot"
-                    className="w-1.5 h-1.5 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full mt-0.5 shadow-[0_0_8px_rgba(217,70,239,0.9)]"
+                    className="w-1.5 h-1.5 bg-gradient-to-r from-orange-400 to-red-400 rounded-full mt-0.5 shadow-[0_0_8px_rgba(217,70,239,0.9)]"
                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                   />
                 )}

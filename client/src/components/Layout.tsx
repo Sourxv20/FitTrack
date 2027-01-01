@@ -16,7 +16,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#080D1A] text-white flex flex-col font-['Inter'] antialiased relative selection:bg-purple-500 selection:text-white">
+    <div className="ft-app min-h-screen bg-[#080D1A] text-white flex flex-col font-['Inter'] antialiased relative selection:bg-purple-500 selection:text-white">
       {/* 1. Thematic Section Background Picture (Dark Cinematic Graded) */}
       <Section3DBackground />
 

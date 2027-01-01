@@ -4,7 +4,7 @@ import { Bell, Moon, Sun, User, Settings, LogOut, Menu, Search, Sparkles } from 
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { getInitials } from "../utils/formatters";
-import { Logo } from "./Logo";
+import { Wordmark } from "./Wordmark";
 
 interface TopbarProps {
   onOpenMobileSidebar?: () => void;
@@ -48,17 +48,13 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobileSidebar }) => {
         )}
 
         <div className="lg:hidden flex items-center gap-2">
-          <Logo size="sm" animated={true} />
-          <span className="font-black text-white text-base tracking-wider font-['Plus_Jakarta_Sans'] flex items-center">
-            <span>FIT</span>
-            <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">TRACK</span>
-          </span>
+          <Wordmark/>
         </div>
 
         <div className="hidden md:flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
           <p className="text-xs font-bold text-slate-400 tracking-wider">
-            ATHLETE DASHBOARD <span className="text-purple-400 font-mono text-[10px] ml-1">V24</span>
+            ATHLETE DASHBOARD
           </p>
         </div>
       </div>

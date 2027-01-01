@@ -5,7 +5,7 @@ test("classic login saves a workout offline, syncs it once and signs out", async
   await page.goto("/login",{waitUntil:"domcontentloaded"});
   await page.getByLabel("Email or Username",{exact:true}).fill(process.env.FT_E2E_EMAIL!);
   await page.getByLabel("Password",{exact:true}).fill(process.env.FT_E2E_PASSWORD!);
-  await page.getByRole("button", { name: "Sign In Safely" }).click();
+  await page.getByRole("button", { name: "Sign in", exact:true }).click();
   await expect(page.getByText("Gym Sessions",{exact:true})).toBeVisible();
   await page.goto("/gym/workout/custom?exerciseId=bench-press",{waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:"Complete Set",exact:true}).click();

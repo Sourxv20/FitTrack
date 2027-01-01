@@ -139,7 +139,7 @@ export const Dashboard: React.FC = () => {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="space-y-8 max-w-7xl mx-auto"
+      className="ft-dashboard space-y-8 max-w-7xl mx-auto"
     >
       {/* 1. Header Bar: Athlete Greeting & Spatial Action Pills */}
       <motion.div
@@ -154,7 +154,7 @@ export const Dashboard: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                SPATIAL ATHLETE OVERVIEW
+                Training overview
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
             </div>
@@ -196,7 +196,7 @@ export const Dashboard: React.FC = () => {
         <SpatialCard
           glowColor="coral"
           depth="lg"
-          className="lg:col-span-2 spatial-glass text-white p-7 sm:p-9 shadow-2xl flex flex-col justify-between group"
+          className="ft-plan lg:col-span-2 spatial-glass text-white p-7 sm:p-9 shadow-2xl flex flex-col justify-between group"
         >
           {/* Subtle Ambient Radial Lighting */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-purple-600/15 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20 group-hover:bg-purple-600/25 transition-all duration-700" />
@@ -207,10 +207,7 @@ export const Dashboard: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#FF6B4A]/15 border border-[#FF6B4A]/40 text-[#FF6B4A] text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-[0_0_12px_rgba(255,107,74,0.3)]">
                 <Target size={13} />
-                <span>TODAY'S MISSION</span>
-              </span>
-              <span className="px-3 py-1 rounded-full bg-white/10 text-slate-300 text-xs font-bold uppercase tracking-wider border border-white/10">
-                {todayPlan ? todayPlan.focus : "Full Body Hypertrophy"}
+                <span>TODAY'S WORKOUT</span>
               </span>
             </div>
 
@@ -226,7 +223,7 @@ export const Dashboard: React.FC = () => {
               {todayPlan ? todayPlan.title : "Chest & Triceps Power Blast"}
             </h2>
             <p className="text-sm text-slate-300 max-w-xl">
-              Focus on progressive overload with structured sets, maximum contraction, and disciplined form.
+              Log your sets and reps, then compare them with your last session.
             </p>
 
             {/* Target Muscle Badges */}
@@ -261,7 +258,7 @@ export const Dashboard: React.FC = () => {
               className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 bg-gradient-to-r from-[#FF6B4A] to-[#FA5A36] hover:brightness-110 active:scale-95 text-white font-black text-sm rounded-2xl shadow-xl shadow-[#FF6B4A]/25 transition-all cursor-pointer group/btn"
             >
               <Play size={16} className="fill-white" />
-              <span>START SESSION NOW</span>
+              <span>START SESSION</span>
               <ArrowRight size={15} className="group-hover/btn:translate-x-1 transition-transform" />
             </Link>
           </div>

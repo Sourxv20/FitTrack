@@ -18,7 +18,7 @@ import confetti from "canvas-confetti";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { getInitials } from "../utils/formatters";
-import { Logo } from "./Logo";
+import { Wordmark } from "./Wordmark";
 
 interface NavItem {
   name: string;
@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onClose })
       spread: 70,
       origin: { y: 0.6 }
     });
-    showToast("FitTrack Pro V24 Activated! Enjoy unlimited access.", "success");
+    showToast("FitTrack Pro activated.", "success");
   };
 
   const sidebarContent = (
@@ -95,29 +95,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onClose })
       <div className="space-y-6 relative z-10">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-1 pt-1">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Logo size="sm" animated={true} />
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0A0F1E] shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-black text-lg tracking-wider font-['Plus_Jakarta_Sans'] text-white flex items-center leading-none">
-                  <span>FIT</span>
-                  <span className="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">
-                    TRACK
-                  </span>
-                </h1>
-                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-widest bg-gradient-to-r from-purple-500/20 to-fuchsia-500/20 text-purple-300 border border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.2)]">
-                  V24
-                </span>
-              </div>
-              <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase block mt-1">
-                Glassy Athlete UI
-              </span>
-            </div>
-          </div>
-
+          <Wordmark/>
           {/* Close button for mobile drawer */}
           {onClose && (
             <button
@@ -157,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onClose })
                     {isActive && (
                       <motion.div
                         layoutId="glassy-active-nav-bg"
-                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#D946EF] shadow-[0_8px_20px_-3px_rgba(168,85,247,0.6),0_3px_8px_rgba(217,70,239,0.35)]"
+                        className="ft-selected absolute inset-0 rounded-2xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#D946EF] shadow-[0_8px_20px_-3px_rgba(168,85,247,0.6),0_3px_8px_rgba(217,70,239,0.35)]"
                         transition={{ type: "spring", stiffness: 400, damping: 32 }}
                       />
                     )}
@@ -293,7 +271,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onClose })
                       FitTrack Pro Athlete
                     </h3>
                     <p className="text-xs text-purple-300 font-semibold">
-                      Glassy Dashboard V24 Experience
+                      Training tools
                     </p>
                   </div>
                 </div>

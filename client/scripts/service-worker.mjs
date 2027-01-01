@@ -13,5 +13,5 @@ writeFileSync(
   "dist/sw.js",
   readFileSync("scripts/sw-template.js", "utf8")
     .replace("__BUILD__", revision)
-    .replace("__ASSETS__", JSON.stringify([...files, "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"]))
+    .replace("__ASSETS__", JSON.stringify([...files, "/sprint.jpg", "/strength.jpg", "/fittrack.svg", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"]))
 );
