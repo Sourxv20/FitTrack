@@ -79,7 +79,7 @@ const exercisesData = [
     reps: "12-15",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/taI4XduLpBe",
+    videoUrl: "https://www.youtube.com/embed/4Y8QgiT2-OA",
     animationType: "cable-fly",
     muscles: JSON.stringify(["Chest", "Anterior Deltoids", "Serratus Anterior"]),
     instructions: JSON.stringify([
@@ -139,7 +139,7 @@ const exercisesData = [
     reps: "8-12",
     restSeconds: 90,
     thumbnailUrl: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/2z8JmcrW-As",
+    videoUrl: "https://www.youtube.com/embed/wjUmnZH528Y",
     animationType: "dips",
     muscles: JSON.stringify(["Lower Chest", "Triceps", "Front Deltoids"]),
     instructions: JSON.stringify([
@@ -171,7 +171,7 @@ const exercisesData = [
     reps: "5-6",
     restSeconds: 120,
     thumbnailUrl: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/op9kVnSso6Q",
+    videoUrl: "https://www.youtube.com/embed/Z6gcRfPNcZo",
     animationType: "deadlift",
     muscles: JSON.stringify(["Lower Back", "Lats", "Glutes", "Hamstrings", "Traps"]),
     instructions: JSON.stringify([
@@ -201,7 +201,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 75,
     thumbnailUrl: "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/CAwf7n6Luuc",
+    videoUrl: "https://www.youtube.com/embed/7JnP8dFbS14",
     animationType: "lat-pulldown",
     muscles: JSON.stringify(["Lats", "Biceps", "Rhomboids", "Rear Delts"]),
     instructions: JSON.stringify([
@@ -386,7 +386,7 @@ const exercisesData = [
     reps: "15",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/rep-qVOkqgk",
+    videoUrl: "https://www.youtube.com/embed/0Po47vvj9g4",
     animationType: "face-pull",
     muscles: JSON.stringify(["Rear Delts", "Infraspinatus", "Teres Minor", "Rhomboids"]),
     instructions: JSON.stringify([
@@ -416,7 +416,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 75,
     thumbnailUrl: "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/3ml7BH7mNwQ",
+    videoUrl: "https://www.youtube.com/embed/X60-yTMOJfw",
     animationType: "arnold-press",
     muscles: JSON.stringify(["Anterior Deltoids", "Lateral Deltoids", "Triceps"]),
     instructions: JSON.stringify([
@@ -447,7 +447,7 @@ const exercisesData = [
     reps: "6-8",
     restSeconds: 120,
     thumbnailUrl: "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/bEv6CCg2BC8",
+    videoUrl: "https://www.youtube.com/embed/aOzrA4FgnM0",
     animationType: "squat",
     muscles: JSON.stringify(["Quadriceps", "Gluteus Maximus", "Adductors", "Core"]),
     instructions: JSON.stringify([
@@ -508,7 +508,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 90,
     thumbnailUrl: "https://images.unsplash.com/photo-1584466977772-e5992b8b311a?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/IZxyjW7MPJQ",
+    videoUrl: "https://www.youtube.com/embed/q4W4_VJbKW0",
     animationType: "leg-press",
     muscles: JSON.stringify(["Quadriceps", "Glutes", "Hamstrings"]),
     instructions: JSON.stringify([
@@ -537,7 +537,7 @@ const exercisesData = [
     reps: "12 per leg",
     restSeconds: 75,
     thumbnailUrl: "https://images.unsplash.com/photo-1434682881908-b43d0467b798?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/L8fvypPrzzs",
+    videoUrl: "https://www.youtube.com/embed/Gy6NzwJyN-E",
     animationType: "lunge",
     muscles: JSON.stringify(["Quadriceps", "Glutes", "Calves", "Core"]),
     instructions: JSON.stringify([
@@ -566,7 +566,7 @@ const exercisesData = [
     reps: "15-20",
     restSeconds: 45,
     thumbnailUrl: "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/-M4-G8p8fmc",
+    videoUrl: "https://www.youtube.com/embed/30ygzcJw4v4",
     animationType: "calf-raise",
     muscles: JSON.stringify(["Gastrocnemius", "Soleus"]),
     instructions: JSON.stringify([
@@ -598,7 +598,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/ykJmrZ5v0Oo",
+    videoUrl: "https://www.youtube.com/embed/ajXnfC6FaU0",
     animationType: "bicep-curl",
     muscles: JSON.stringify(["Biceps Brachii", "Brachialis", "Forearms"]),
     instructions: JSON.stringify([
@@ -690,7 +690,7 @@ const exercisesData = [
     reps: "12-15",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/2-LAMcpzODU",
+    videoUrl: "https://www.youtube.com/embed/y6EdXBdL75A",
     animationType: "tricep-pushdown",
     muscles: JSON.stringify(["Lateral Triceps", "Medial Triceps", "Long Head"]),
     instructions: JSON.stringify([
@@ -721,7 +721,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 75,
     thumbnailUrl: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/d_KZxkY_0cM",
+    videoUrl: "https://www.youtube.com/embed/GaK2da6B2zM",
     animationType: "skull-crusher",
     muscles: JSON.stringify(["Triceps Long Head", "Triceps Lateral Head"]),
     instructions: JSON.stringify([
@@ -751,7 +751,7 @@ const exercisesData = [
     reps: "10-12",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/Q0P_w6uG5jE",
+    videoUrl: "https://www.youtube.com/embed/a9oPnZReIRE",
     animationType: "overhead-extension",
     muscles: JSON.stringify(["Triceps Long Head"]),
     instructions: JSON.stringify([
@@ -812,7 +812,7 @@ const exercisesData = [
     reps: "45-60 sec",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1598971639058-fab3c3109a00?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/ASdvN_XEl_c",
+    videoUrl: "https://www.youtube.com/embed/3QZlgJ40LfU",
     animationType: "plank",
     muscles: JSON.stringify(["Transverse Abdominis", "Rectus Abdominis", "Glutes", "Shoulders"]),
     instructions: JSON.stringify([
@@ -842,7 +842,7 @@ const exercisesData = [
     reps: "12 per side",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/pAplQXk3dkU",
+    videoUrl: "https://www.youtube.com/embed/he4IhLc1d5k",
     animationType: "woodchopper",
     muscles: JSON.stringify(["External Obliques", "Internal Obliques", "Transverse Abdominis"]),
     instructions: JSON.stringify([
@@ -872,7 +872,7 @@ const exercisesData = [
     reps: "8-12",
     restSeconds: 75,
     thumbnailUrl: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/rqiTPdK1cWg",
+    videoUrl: "https://www.youtube.com/embed/qeqofno2lSM",
     animationType: "ab-rollout",
     muscles: JSON.stringify(["Rectus Abdominis", "Lats", "Serratus Anterior", "Hip Flexors"]),
     instructions: JSON.stringify([
@@ -902,7 +902,7 @@ const exercisesData = [
     reps: "10 per leg",
     restSeconds: 90,
     thumbnailUrl: "https://images.unsplash.com/photo-1434682881908-b43d0467b798?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/2C-uNgKwPLE",
+    videoUrl: "https://www.youtube.com/embed/hbw7hdyOpq0",
     animationType: "bulgarian-split-squat",
     muscles: JSON.stringify(["Quadriceps", "Glutes", "Hamstrings", "Core"]),
     instructions: JSON.stringify([
@@ -932,7 +932,7 @@ const exercisesData = [
     reps: "12-15",
     restSeconds: 60,
     thumbnailUrl: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=400&q=80",
-    videoUrl: "https://www.youtube.com/embed/edwtSEmB3x4",
+    videoUrl: "https://www.youtube.com/embed/kDhyOrL_1io",
     animationType: "reverse-cable-fly",
     muscles: JSON.stringify(["Rear Delts", "Infraspinatus", "Rhomboids"]),
     instructions: JSON.stringify([

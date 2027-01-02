@@ -30,7 +30,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "10-12",
     "restSeconds": 90,
-    "videoUrl": "https://www.youtube.com/embed/IZxyjW7MPJQ",
+    "videoUrl": "https://www.youtube.com/embed/q4W4_VJbKW0",
     "thumbnailUrl": "https://images.unsplash.com/photo-1584466977772-e5992b8b311a?auto=format&fit=crop&w=400&q=80",
     "animationType": "leg-press",
     "createdAt": "2026-10-20T13:32:58.706Z"
@@ -66,7 +66,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "8-12",
     "restSeconds": 75,
-    "videoUrl": "https://www.youtube.com/embed/rqiTPdK1cWg",
+    "videoUrl": "https://www.youtube.com/embed/qeqofno2lSM",
     "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
     "animationType": "ab-rollout",
     "createdAt": "2026-10-20T13:32:58.723Z"
@@ -100,7 +100,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "10-12",
     "restSeconds": 75,
-    "videoUrl": "https://www.youtube.com/embed/3ml7BH7mNwQ",
+    "videoUrl": "https://www.youtube.com/embed/X60-yTMOJfw",
     "thumbnailUrl": "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?auto=format&fit=crop&w=400&q=80",
     "animationType": "arnold-press",
     "createdAt": "2026-10-20T13:32:58.702Z"
@@ -137,7 +137,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "6-8",
     "restSeconds": 120,
-    "videoUrl": "https://www.youtube.com/embed/bEv6CCg2BC8",
+    "videoUrl": "https://www.youtube.com/embed/aOzrA4FgnM0",
     "thumbnailUrl": "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
     "animationType": "squat",
     "createdAt": "2026-10-20T13:32:58.704Z"
@@ -212,7 +212,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "5-6",
     "restSeconds": 120,
-    "videoUrl": "https://www.youtube.com/embed/op9kVnSso6Q",
+    "videoUrl": "https://www.youtube.com/embed/Z6gcRfPNcZo",
     "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
     "animationType": "deadlift",
     "createdAt": "2026-10-20T13:32:58.686Z"
@@ -285,7 +285,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "10 per leg",
     "restSeconds": 90,
-    "videoUrl": "https://www.youtube.com/embed/2C-uNgKwPLE",
+    "videoUrl": "https://www.youtube.com/embed/hbw7hdyOpq0",
     "thumbnailUrl": "https://images.unsplash.com/photo-1434682881908-b43d0467b798?auto=format&fit=crop&w=400&q=80",
     "animationType": "bulgarian-split-squat",
     "createdAt": "2026-10-20T13:32:58.724Z"
@@ -320,7 +320,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "12-15",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/taI4XduLpBe",
+    "videoUrl": "https://www.youtube.com/embed/4Y8QgiT2-OA",
     "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
     "animationType": "cable-fly",
     "createdAt": "2026-10-20T13:32:58.681Z"
@@ -355,7 +355,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "12 per side",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/pAplQXk3dkU",
+    "videoUrl": "https://www.youtube.com/embed/he4IhLc1d5k",
     "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
     "animationType": "woodchopper",
     "createdAt": "2026-10-20T13:32:58.722Z"
@@ -390,7 +390,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "8-12",
     "restSeconds": 90,
-    "videoUrl": "https://www.youtube.com/embed/2z8JmcrW-As",
+    "videoUrl": "https://www.youtube.com/embed/wjUmnZH528Y",
     "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
     "animationType": "dips",
     "createdAt": "2026-10-20T13:32:58.683Z"
@@ -529,7 +529,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "12 per leg",
     "restSeconds": 75,
-    "videoUrl": "https://www.youtube.com/embed/L8fvypPrzzs",
+    "videoUrl": "https://www.youtube.com/embed/Gy6NzwJyN-E",
     "thumbnailUrl": "https://images.unsplash.com/photo-1434682881908-b43d0467b798?auto=format&fit=crop&w=400&q=80",
     "animationType": "lunge",
     "createdAt": "2026-10-20T13:32:58.708Z"
@@ -565,7 +565,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "45-60 sec",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/ASdvN_XEl_c",
+    "videoUrl": "https://www.youtube.com/embed/3QZlgJ40LfU",
     "thumbnailUrl": "https://images.unsplash.com/photo-1598971639058-fab3c3109a00?auto=format&fit=crop&w=400&q=80",
     "animationType": "plank",
     "createdAt": "2026-10-20T13:32:58.720Z"
@@ -704,7 +704,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "10-12",
     "restSeconds": 75,
-    "videoUrl": "https://www.youtube.com/embed/d_KZxkY_0cM",
+    "videoUrl": "https://www.youtube.com/embed/GaK2da6B2zM",
     "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
     "animationType": "skull-crusher",
     "createdAt": "2026-10-20T13:32:58.716Z"
@@ -772,7 +772,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "10-12",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/Q0P_w6uG5jE",
+    "videoUrl": "https://www.youtube.com/embed/a9oPnZReIRE",
     "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
     "animationType": "overhead-extension",
     "createdAt": "2026-10-20T13:32:58.717Z"
@@ -807,7 +807,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "12-15",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/edwtSEmB3x4",
+    "videoUrl": "https://www.youtube.com/embed/kDhyOrL_1io",
     "thumbnailUrl": "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=400&q=80",
     "animationType": "reverse-cable-fly",
     "createdAt": "2026-10-20T13:32:58.724Z"
@@ -878,7 +878,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "15",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/rep-qVOkqgk",
+    "videoUrl": "https://www.youtube.com/embed/0Po47vvj9g4",
     "thumbnailUrl": "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=400&q=80",
     "animationType": "face-pull",
     "createdAt": "2026-10-20T13:32:58.700Z"
@@ -914,7 +914,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "12-15",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/2-LAMcpzODU",
+    "videoUrl": "https://www.youtube.com/embed/y6EdXBdL75A",
     "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
     "animationType": "tricep-pushdown",
     "createdAt": "2026-10-20T13:32:58.715Z"
@@ -1058,7 +1058,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 3,
     "reps": "10-12",
     "restSeconds": 60,
-    "videoUrl": "https://www.youtube.com/embed/ykJmrZ5v0Oo",
+    "videoUrl": "https://www.youtube.com/embed/ajXnfC6FaU0",
     "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
     "animationType": "bicep-curl",
     "createdAt": "2026-10-20T13:32:58.710Z"
@@ -1092,7 +1092,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "15-20",
     "restSeconds": 45,
-    "videoUrl": "https://www.youtube.com/embed/-M4-G8p8fmc",
+    "videoUrl": "https://www.youtube.com/embed/30ygzcJw4v4",
     "thumbnailUrl": "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
     "animationType": "calf-raise",
     "createdAt": "2026-10-20T13:32:58.709Z"
@@ -1129,7 +1129,7 @@ export const defaultExercises: Exercise[] = [
     "sets": 4,
     "reps": "10-12",
     "restSeconds": 75,
-    "videoUrl": "https://www.youtube.com/embed/CAwf7n6Luuc",
+    "videoUrl": "https://www.youtube.com/embed/7JnP8dFbS14",
     "thumbnailUrl": "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=400&q=80",
     "animationType": "lat-pulldown",
     "createdAt": "2026-10-20T13:32:58.688Z"
@@ -1278,7 +1278,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "12-15",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/taI4XduLpBe",
+          "videoUrl": "https://www.youtube.com/embed/4Y8QgiT2-OA",
           "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
           "animationType": "cable-fly",
           "createdAt": "2026-10-20T13:32:58.681Z"
@@ -1412,7 +1412,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "12-15",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/2-LAMcpzODU",
+          "videoUrl": "https://www.youtube.com/embed/y6EdXBdL75A",
           "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
           "animationType": "tricep-pushdown",
           "createdAt": "2026-10-20T13:32:58.715Z"
@@ -1472,7 +1472,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "10-12",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/CAwf7n6Luuc",
+          "videoUrl": "https://www.youtube.com/embed/7JnP8dFbS14",
           "thumbnailUrl": "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=400&q=80",
           "animationType": "lat-pulldown",
           "createdAt": "2026-10-20T13:32:58.688Z"
@@ -1608,7 +1608,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "15",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/rep-qVOkqgk",
+          "videoUrl": "https://www.youtube.com/embed/0Po47vvj9g4",
           "thumbnailUrl": "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=400&q=80",
           "animationType": "face-pull",
           "createdAt": "2026-10-20T13:32:58.700Z"
@@ -1652,7 +1652,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "10-12",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/ykJmrZ5v0Oo",
+          "videoUrl": "https://www.youtube.com/embed/ajXnfC6FaU0",
           "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
           "animationType": "bicep-curl",
           "createdAt": "2026-10-20T13:32:58.710Z"
@@ -1756,7 +1756,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "6-8",
           "restSeconds": 120,
-          "videoUrl": "https://www.youtube.com/embed/bEv6CCg2BC8",
+          "videoUrl": "https://www.youtube.com/embed/aOzrA4FgnM0",
           "thumbnailUrl": "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
           "animationType": "squat",
           "createdAt": "2026-10-20T13:32:58.704Z"
@@ -1843,7 +1843,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "10-12",
           "restSeconds": 90,
-          "videoUrl": "https://www.youtube.com/embed/IZxyjW7MPJQ",
+          "videoUrl": "https://www.youtube.com/embed/q4W4_VJbKW0",
           "thumbnailUrl": "https://images.unsplash.com/photo-1584466977772-e5992b8b311a?auto=format&fit=crop&w=400&q=80",
           "animationType": "leg-press",
           "createdAt": "2026-10-20T13:32:58.706Z"
@@ -1887,7 +1887,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "12 per leg",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/L8fvypPrzzs",
+          "videoUrl": "https://www.youtube.com/embed/Gy6NzwJyN-E",
           "thumbnailUrl": "https://images.unsplash.com/photo-1434682881908-b43d0467b798?auto=format&fit=crop&w=400&q=80",
           "animationType": "lunge",
           "createdAt": "2026-10-20T13:32:58.708Z"
@@ -1930,7 +1930,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "15-20",
           "restSeconds": 45,
-          "videoUrl": "https://www.youtube.com/embed/-M4-G8p8fmc",
+          "videoUrl": "https://www.youtube.com/embed/30ygzcJw4v4",
           "thumbnailUrl": "https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=400&q=80",
           "animationType": "calf-raise",
           "createdAt": "2026-10-20T13:32:58.709Z"
@@ -2033,7 +2033,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "10-12",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/3ml7BH7mNwQ",
+          "videoUrl": "https://www.youtube.com/embed/X60-yTMOJfw",
           "thumbnailUrl": "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?auto=format&fit=crop&w=400&q=80",
           "animationType": "arnold-press",
           "createdAt": "2026-10-20T13:32:58.702Z"
@@ -2166,7 +2166,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "45-60 sec",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/ASdvN_XEl_c",
+          "videoUrl": "https://www.youtube.com/embed/3QZlgJ40LfU",
           "thumbnailUrl": "https://images.unsplash.com/photo-1598971639058-fab3c3109a00?auto=format&fit=crop&w=400&q=80",
           "animationType": "plank",
           "createdAt": "2026-10-20T13:32:58.720Z"
@@ -2210,7 +2210,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "12 per side",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/pAplQXk3dkU",
+          "videoUrl": "https://www.youtube.com/embed/he4IhLc1d5k",
           "thumbnailUrl": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=400&q=80",
           "animationType": "woodchopper",
           "createdAt": "2026-10-20T13:32:58.722Z"
@@ -2317,7 +2317,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "5-6",
           "restSeconds": 120,
-          "videoUrl": "https://www.youtube.com/embed/op9kVnSso6Q",
+          "videoUrl": "https://www.youtube.com/embed/Z6gcRfPNcZo",
           "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
           "animationType": "deadlift",
           "createdAt": "2026-10-20T13:32:58.686Z"
@@ -2407,7 +2407,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 4,
           "reps": "10-12",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/CAwf7n6Luuc",
+          "videoUrl": "https://www.youtube.com/embed/7JnP8dFbS14",
           "thumbnailUrl": "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=400&q=80",
           "animationType": "lat-pulldown",
           "createdAt": "2026-10-20T13:32:58.688Z"
@@ -2451,7 +2451,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "8-12",
           "restSeconds": 90,
-          "videoUrl": "https://www.youtube.com/embed/2z8JmcrW-As",
+          "videoUrl": "https://www.youtube.com/embed/wjUmnZH528Y",
           "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
           "animationType": "dips",
           "createdAt": "2026-10-20T13:32:58.683Z"
@@ -2554,7 +2554,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "10-12",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/ykJmrZ5v0Oo",
+          "videoUrl": "https://www.youtube.com/embed/ajXnfC6FaU0",
           "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
           "animationType": "bicep-curl",
           "createdAt": "2026-10-20T13:32:58.710Z"
@@ -2597,7 +2597,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "10-12",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/d_KZxkY_0cM",
+          "videoUrl": "https://www.youtube.com/embed/GaK2da6B2zM",
           "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
           "animationType": "skull-crusher",
           "createdAt": "2026-10-20T13:32:58.716Z"
@@ -2681,7 +2681,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "10-12",
           "restSeconds": 60,
-          "videoUrl": "https://www.youtube.com/embed/Q0P_w6uG5jE",
+          "videoUrl": "https://www.youtube.com/embed/a9oPnZReIRE",
           "thumbnailUrl": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=400&q=80",
           "animationType": "overhead-extension",
           "createdAt": "2026-10-20T13:32:58.717Z"
@@ -2770,7 +2770,7 @@ export const defaultWorkoutPlans: WorkoutPlan[] = [
           "sets": 3,
           "reps": "8-12",
           "restSeconds": 75,
-          "videoUrl": "https://www.youtube.com/embed/rqiTPdK1cWg",
+          "videoUrl": "https://www.youtube.com/embed/qeqofno2lSM",
           "thumbnailUrl": "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=400&q=80",
           "animationType": "ab-rollout",
           "createdAt": "2026-10-20T13:32:58.723Z"

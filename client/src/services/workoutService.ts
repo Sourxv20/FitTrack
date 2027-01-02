@@ -2,6 +2,7 @@ import { headers, scope, scoped, transient } from "./api";
 import { upload, mergePending, writeLocal } from "./sync";
 import { api, API_BASE_URL } from "./api";
 import { defaultWorkoutPlans } from "../data/defaultGymData";
+import { withExerciseDemo } from "../data/exerciseDemos";
 import { FULL_EXERCISE_CATALOG } from "../data/exerciseCatalog";
 import { DEMO_WORKOUTS, DEMO_RUNS, DEMO_YOYO_TESTS, DEMO_USER } from "../data/demoSeed";
 import {
@@ -75,7 +76,7 @@ export const exerciseService = {
         if (res && Array.isArray(res.data) && res.data.length > 0) {
           const map = new Map<string, Exercise>();
           for (const ex of FULL_EXERCISE_CATALOG) map.set(ex.id, ex);
-          for (const ex of res.data) map.set(ex.id, ex);
+          for (const ex of res.data) map.set(ex.id, withExerciseDemo(ex));
           for (const ex of custom) map.set(ex.id, ex);
           merged = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
         }
@@ -126,19 +127,26 @@ export const exerciseService = {
   },
 };
 
+function attachPlanVideos(plans: WorkoutPlan[]): WorkoutPlan[] {
+  return plans.map(plan => ({
+    ...plan,
+    exercises: plan.exercises.map(item => ({ ...item, exercise: withExerciseDemo(item.exercise) }))
+  }));
+}
+
 export const workoutService = {
   getPlans: async (): Promise<WorkoutPlan[]> => {
     if (!isDemoMode()) {
       try {
         const res = await api.get<{ success: boolean; data: WorkoutPlan[] }>("/workouts/plans");
         if (res && Array.isArray(res.data) && res.data.length > 0) {
-          return res.data;
+          return attachPlanVideos(res.data);
         }
       } catch {
         // Fallback to local plans
       }
     }
-    return defaultWorkoutPlans;
+    return attachPlanVideos(defaultWorkoutPlans);
   },
 
   getTodayPlan: async (): Promise<WorkoutPlan> => {

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Modal } from "./Modal";
+import { ExerciseVideo } from "./ExerciseVideo";
 import { ExerciseAnimation } from "./ExerciseAnimation";
 import { Exercise } from "../types";
 import { Dumbbell, Clock, Flame, CheckCircle, AlertTriangle, Lightbulb, Play, Video } from "lucide-react";
@@ -28,6 +29,7 @@ export const ExerciseModal: React.FC<ExerciseModalProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-2">
             <button
+              aria-pressed={activeMediaTab === "animation"}
               onClick={() => setActiveMediaTab("animation")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 activeMediaTab === "animation"
@@ -38,19 +40,18 @@ export const ExerciseModal: React.FC<ExerciseModalProps> = ({
               <Play size={13} />
               Biomechanical Motion
             </button>
-            {exercise.videoUrl && (
-              <button
-                onClick={() => setActiveMediaTab("video")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeMediaTab === "video"
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
-                }`}
-              >
-                <Video size={13} />
-                Video Demo
-              </button>
-            )}
+            <button
+              aria-pressed={activeMediaTab === "video"}
+              onClick={() => setActiveMediaTab("video")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeMediaTab === "video"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              <Video size={13} />
+              Video Demo
+            </button>
           </div>
 
           {activeMediaTab === "animation" ? (
@@ -59,17 +60,9 @@ export const ExerciseModal: React.FC<ExerciseModalProps> = ({
               name={exercise.name}
               category={exercise.category}
             />
-          ) : exercise.videoUrl ? (
-            <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md">
-              <iframe
-                src={exercise.videoUrl}
-                title={`${exercise.name} demonstration`}
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ) : null}
+          ) : (
+            <ExerciseVideo exercise={exercise} />
+          )}
         </div>
 
         {/* Quick Attributes */}

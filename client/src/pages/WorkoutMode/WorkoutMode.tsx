@@ -18,7 +18,6 @@ import {
   Award,
   ArrowRight,
   Dumbbell,
-  Video,
   Info,
   Sparkles
 } from "lucide-react";
@@ -26,6 +25,7 @@ import { workoutService, exerciseService } from "../../services/workoutService";
 import { Exercise, WorkoutPlan, WorkoutSet } from "../../types";
 import { formatDuration } from "../../utils/formatters";
 import { useToast } from "../../context/ToastContext";
+import { ExerciseVideo } from "../../components/ExerciseVideo";
 import { ExerciseAnimation } from "../../components/ExerciseAnimation";
 import { playRestTimerBeep } from "../../utils/audio";
 
@@ -425,7 +425,7 @@ export const WorkoutMode: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950/70 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-                {demoMode === "animation" ? "BIOMECHANICAL DEMO" : demoMode === "video" ? "OFFICIAL VIDEO DEMO" : "TECHNIQUE CUES"}
+                {demoMode === "animation" ? "BIOMECHANICAL DEMO" : demoMode === "video" ? "VIDEO DEMO" : "TECHNIQUE CUES"}
               </span>
               <span className="text-slate-700 hidden sm:inline">•</span>
               <span className="text-[11px] font-bold text-blue-400 hidden sm:inline truncate max-w-[200px]">
@@ -450,6 +450,7 @@ export const WorkoutMode: React.FC = () => {
 
               <button
                 type="button"
+                aria-pressed={demoMode === "video"}
                 onClick={() => setDemoMode("video")}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                   demoMode === "video"
@@ -487,21 +488,8 @@ export const WorkoutMode: React.FC = () => {
 
           {demoMode === "video" && (
             <div className="w-full bg-black p-2 sm:p-4 flex flex-col items-center justify-center">
-              <div className="w-full max-w-2xl aspect-video rounded-xl overflow-hidden shadow-2xl border border-slate-800 bg-slate-950">
-                {currentExercise.exercise.videoUrl ? (
-                  <iframe
-                    src={currentExercise.exercise.videoUrl}
-                    title={`${currentExercise.exercise.name} Video Demonstration`}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full text-slate-400 p-6 space-y-2">
-                    <Video size={36} className="text-slate-600" />
-                    <p className="text-sm font-semibold">Video preview currently unavailable for this exercise.</p>
-                  </div>
-                )}
+              <div className="w-full max-w-2xl">
+                <ExerciseVideo exercise={currentExercise.exercise} />
               </div>
               <div className="flex items-center justify-between w-full max-w-2xl mt-3 text-xs text-slate-400 px-1">
                 <span>{currentExercise.exercise.category} • {currentExercise.exercise.muscleGroup}</span>

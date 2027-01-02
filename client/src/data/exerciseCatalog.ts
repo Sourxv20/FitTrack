@@ -1,4 +1,5 @@
 import { Exercise } from "../types";
+import { withExerciseDemo } from "./exerciseDemos";
 import { defaultExercises } from "./defaultGymData";
 
 type CompactExerciseSpec = [
@@ -243,6 +244,6 @@ for (const spec of extraVariants) {
   }
 }
 
-export const FULL_EXERCISE_CATALOG: Exercise[] = [...cleanedDefaults, ...generatedExtras].sort((a, b) =>
+export const FULL_EXERCISE_CATALOG: Exercise[] = [...cleanedDefaults, ...generatedExtras].map(withExerciseDemo).sort((a, b) =>
   a.name.localeCompare(b.name)
 );
