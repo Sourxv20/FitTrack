@@ -1,0 +1,22 @@
+name: FitTrack
+options:
+  bundleIdPrefix: app.fittrack
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  FitTrack:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.fittrack.runner
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: FitTrack
+        UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: FitTrack displays your location and records your route during a run, including when your screen is locked.
+        UIBackgroundModes: [location]
