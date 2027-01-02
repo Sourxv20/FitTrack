@@ -1,4 +1,5 @@
 import { Exercise } from "../types";
+import { motions, hasMotion, movementCues } from "../components/motion/profiles";
 import { withExerciseDemo } from "./exerciseDemos";
 import { defaultExercises } from "./defaultGymData";
 
@@ -165,6 +166,7 @@ const additionalSpecs: CompactExerciseSpec[] = [
 
 function buildExerciseFromSpec(spec: CompactExerciseSpec): Exercise {
   const [id, name, category, muscleGroup, equipment, difficulty, description] = spec;
+  const cues = hasMotion(id) ? movementCues(id) : undefined;
   const isCompound = equipment === "Barbell" || category === "Legs" || name.includes("Press") || name.includes("Row") || name.includes("Pull-Up");
   return {
     id,
@@ -178,19 +180,9 @@ function buildExerciseFromSpec(spec: CompactExerciseSpec): Exercise {
     reps: difficulty === "Advanced" ? "6-8" : isCompound ? "8-10" : "10-15",
     restSeconds: isCompound ? 90 : 60,
     muscles: [muscleGroup, category],
-    instructions: [
-      `Set up with stable stance or bench posture for ${name}.`,
-      `Perform the eccentric phase under control for 2 seconds, keeping tension on ${muscleGroup}.`,
-      `Drive smoothly through the working range without losing spinal alignment.`
-    ],
-    tips: [
-      "Log every working set weight and reps to track estimated 1RM progression.",
-      "Keep breathing rhythm steady; brace core before initiating each rep."
-    ],
-    mistakes: [
-      "Using excessive momentum instead of controlled muscular tension.",
-      "Cutting range of motion short on heavier working sets."
-    ]
+    instructions: hasMotion(id) ? [motions[id][3], motions[id][4]] : [description],
+    tips: cues ? [cues[0]] : [],
+    mistakes: cues ? [cues[1]] : []
   };
 }
 

@@ -56,9 +56,8 @@ export const ExerciseModal: React.FC<ExerciseModalProps> = ({
 
           {activeMediaTab === "animation" ? (
             <ExerciseAnimation
-              type={exercise.animationType}
+              id={exercise.id}
               name={exercise.name}
-              category={exercise.category}
             />
           ) : (
             <ExerciseVideo exercise={exercise} />

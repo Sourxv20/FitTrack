@@ -480,9 +480,8 @@ export const WorkoutMode: React.FC = () => {
           {/* Demonstration Content */}
           {demoMode === "animation" && (
             <ExerciseAnimation
-              type={currentExercise.exercise.animationType}
+              id={currentExercise.exercise.id}
               name={currentExercise.exercise.name}
-              category={currentExercise.exercise.category}
             />
           )}
 
