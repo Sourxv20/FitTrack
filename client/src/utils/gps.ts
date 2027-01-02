@@ -5,14 +5,18 @@ export const MAX_ACCURACY_METERS = 30;
 export const SIGNAL_TIMEOUT_MS = 15000;
 
 export function readFix(position: GeolocationPosition, now: number) {
+  const fix = readPosition(position, now);
+  return fix && fix.accuracy <= MAX_ACCURACY_METERS ? fix : null;
+}
+
+export function readPosition(position: Pick<GeolocationPosition, "coords" | "timestamp">, now: number) {
   const { latitude, longitude, accuracy, altitude, speed } = position.coords;
   const timestamp = Math.round(position.timestamp);
   if (
     ![latitude, longitude, accuracy, timestamp].every(Number.isFinite) ||
     Math.abs(latitude) > 90 ||
     Math.abs(longitude) > 180 ||
-    accuracy <= 0 ||
-    accuracy > MAX_ACCURACY_METERS ||
+    accuracy < 0 ||
     now - timestamp > 10000 ||
     timestamp > now + 1000
   )
@@ -20,7 +24,7 @@ export function readFix(position: GeolocationPosition, now: number) {
   return {
     latitude,
     longitude,
-    accuracy,
+    accuracy: Math.max(1, accuracy),
     timestamp,
     altitude: Number.isFinite(altitude) ? altitude : null,
     speed: speed != null && Number.isFinite(speed) && speed >= 0 ? speed : null,

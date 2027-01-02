@@ -32,12 +32,14 @@ type Props = {
   center?: L.LatLngLiteral;
   accuracy?: number | null;
   simulated?: boolean;
+  locate?: () => void;
 };
 
-export function RunMap({ points, center, accuracy, simulated }: Props) {
+export function RunMap({ points, center, accuracy, simulated, locate }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const follow = useRef(true);
+  const source = useRef<string>("");
   const [layer, setLayer] = useState(layers[0]);
   const [nativeZoom, setNativeZoom] = useState(19);
   const [retry, setRetry] = useState(0);
@@ -67,9 +69,18 @@ export function RunMap({ points, center, accuracy, simulated }: Props) {
   useEffect(() => {
     const map = mapRef.current!;
     if (lat == null || lng == null) return;
-    if (!points.length || points.length === 1) follow.current = true;
-    if (follow.current) map.setView([lat, lng], map.getZoom() ?? 15, { animate: false });
-  }, [lat, lng, points.length]);
+    const type = points.length ? "route" : accuracy ? (accuracy > 30 ? "approximate" : "live") : "preview";
+    const changed = source.current !== type;
+    if (changed) follow.current = true;
+    source.current = type;
+    if (follow.current) {
+      const zoom =
+        changed && accuracy
+          ? Math.min(17, Math.max(3, Math.floor(20 - Math.log2(accuracy))))
+          : (map.getZoom() ?? 15);
+      map.setView([lat, lng], zoom, { animate: false });
+    }
+  }, [lat, lng, points.length, accuracy]);
 
   useEffect(() => {
     const map = mapRef.current!;
@@ -188,10 +199,11 @@ export function RunMap({ points, center, accuracy, simulated }: Props) {
         {center && (
           <button
             type="button"
-            aria-label="Recenter map"
-            title="Recenter map"
+            aria-label={locate ? "Show my live location" : "Recenter map"}
+            title={locate ? "Show my live location" : "Recenter map"}
             onClick={() => {
               follow.current = true;
+              if (locate) locate();
               mapRef.current?.setView(center, mapRef.current.getZoom(), { animate: false });
             }}
             className="absolute right-3 top-3 z-20 rounded-xl bg-white p-3 text-slate-900 shadow-md"

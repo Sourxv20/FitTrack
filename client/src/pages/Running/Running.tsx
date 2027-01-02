@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { nativeGPS } from "./nativeGPS";
 import { RunMap } from "./RunMap";
 import { useRunTracker } from "./useRunTracker";
 import confetti from "canvas-confetti";
@@ -91,6 +92,10 @@ export const Running: React.FC = () => {
     gpsAccuracy,
     currentCoords,
     isLocating,
+    hadGap,
+    keepAwake,
+    setKeepAwake,
+    awake,
     reset: handleResetRun,
     startGPS,
     simulate,
@@ -259,12 +264,11 @@ export const Running: React.FC = () => {
           {activityMode === "gps" && !isRunning && (
             <button
               type="button"
-              onClick={() => startGPS(true)}
-              disabled={isLocating}
+              onClick={() => (isLocating ? handleResetRun() : startGPS(true))}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-800 dark:text-white disabled:opacity-60"
             >
               <Navigation size={16} className="text-[#FF6B4A]" />
-              {isLocating ? "Locating…" : "Locate Me"}
+              {isLocating ? "Stop live location" : "Locate Me"}
             </button>
           )}
         </div>
@@ -355,7 +359,7 @@ export const Running: React.FC = () => {
                 <span
                   className={
                     "h-2.5 w-2.5 shrink-0 rounded-full " +
-                    (gpsAccuracy
+                    (gpsAccuracy && gpsAccuracy <= 30
                       ? "bg-emerald-500"
                       : isSimulating || isPaused || isRunning
                         ? "bg-amber-500"
@@ -386,7 +390,18 @@ export const Running: React.FC = () => {
                 </select>
               )}
             </div>
-            <RunMap center={center} points={routePoints} simulated={isSimulating} accuracy={gpsAccuracy} />
+            {hadGap && (
+              <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                GPS was interrupted. Missing sections are excluded from distance.
+              </p>
+            )}
+            <RunMap
+              locate={!isRunning && !isLocating ? () => startGPS(true) : undefined}
+              center={center}
+              points={routePoints}
+              simulated={isSimulating}
+              accuracy={gpsAccuracy}
+            />
           </div>
           {/* Running Controls */}
           <div className="flex flex-wrap items-center justify-center gap-4">
@@ -457,9 +472,52 @@ export const Running: React.FC = () => {
           {/* Location Privacy Note */}
           <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-400">
             <ShieldCheck size={16} className="text-emerald-500" />
-            <span>
-              Allow precise location and keep this screen open while running. Saved runs include your route.
-            </span>
+            <div className="space-y-2 leading-relaxed text-slate-600 dark:text-slate-300">
+              {nativeGPS ? (
+                <p>
+                  Start your run here before locking your phone. FitTrack records in the background until you
+                  pause, finish or leave the run screen.
+                </p>
+              ) : (
+                <>
+                  <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={keepAwake}
+                      onChange={(e) => setKeepAwake(e.target.checked)}
+                      className="accent-orange-500"
+                    />
+                    {awake
+                      ? "Screen staying awake during this run"
+                      : "Keep screen awake while recording when supported"}
+                  </label>
+                  <p>
+                    Keep this tab visible. Browsers can stop GPS when locked or in the background. FitTrack
+                    reconnects when you return.
+                  </p>
+                  <details className="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2">
+                    <summary className="cursor-pointer font-bold">Record with the screen locked</summary>
+                    <p className="my-2">
+                      Open the installed FitTrack app, allow precise location and start a GPS run before locking
+                      your phone.
+                    </p>
+                    <div className="flex flex-wrap gap-3 font-semibold underline underline-offset-4">
+                      <a href="/FitTrack-Android-test.apk" download>
+                        Download Android test APK
+                      </a>
+                      <a
+                        href="https://github.com/Sourxv20/FitTrack/blob/main/MOBILE.md#iphone"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        iPhone setup with Xcode
+                      </a>
+                    </div>
+                  </details>
+                </>
+              )}
+              <p>Saved runs include your route.</p>
+            </div>
           </div>
         </div>
 
@@ -487,7 +545,7 @@ export const Running: React.FC = () => {
                 >
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      Outdoor Run
+                      {run.simulated ? "Simulated run" : "Outdoor run"}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-400">
                       {new Date(run.startedAt).toLocaleDateString("en-US", {
